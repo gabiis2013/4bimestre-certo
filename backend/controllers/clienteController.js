@@ -1,7 +1,4 @@
-//import { query } from '../database.js';
 const { query } = require('../database');
-// Funções do controller
-
 const path = require('path');
 
 exports.abrirCrudCliente = (req, res) => {
@@ -11,22 +8,19 @@ exports.abrirCrudCliente = (req, res) => {
 
 exports.listarClientes = async (req, res) => {
   try {
-    const result = await query('SELECT * FROM cliente ORDER BY cpf');
-    // console.log('Resultado do SELECT:', result.rows);//verifica se está retornando algo
+    const result = await query('SELECT * FROM Cliente ORDER BY PessoaCpfPessoa');
     res.json(result.rows);
   } catch (error) {
     console.error('Erro ao listar clientes:', error);
     res.status(500).json({ error: 'Erro interno do servidor' });
   }
 }
-// Em clienteController.js
 
 exports.criarCliente = async (req, res) => {
   console.log('REQ.BODY:', req.body);
   try {
     const { cpf } = req.body;
 
-    // Validação básica
     if (!cpf) {
       return res.status(400).json({
         error: 'CPF é obrigatório'
@@ -38,7 +32,7 @@ exports.criarCliente = async (req, res) => {
       result = await global.mockDatabase.criarCliente({ cpf });
     } else {
       result = await query(
-        'INSERT INTO cliente (cpf) VALUES ($1) RETURNING *',
+        'INSERT INTO Cliente (PessoaCpfPessoa) VALUES ($1) RETURNING *',
         [cpf]
       );
     }
@@ -47,14 +41,12 @@ exports.criarCliente = async (req, res) => {
   } catch (error) {
     console.error('Erro ao criar cliente:', error);
 
-    // Verifica se é erro de chave primária duplicada (cliente já existe)
     if (error.code === '23505') {
       return res.status(409).json({
         error: 'Este CPF já está cadastrado como cliente'
       });
     }
 
-    // Verifica se é erro de violação de constraint NOT NULL
     if (error.code === '23502') {
       return res.status(400).json({
         error: 'Dados obrigatórios não fornecidos'
@@ -67,19 +59,19 @@ exports.criarCliente = async (req, res) => {
 
 exports.obterCliente = async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = req.params.id;
 
-    if (isNaN(id)) {
-      return res.status(400).json({ error: 'ID deve ser um número válido' });
+    if (!id) {
+      return res.status(400).json({ error: 'CPF deve ser válido' });
     }
 
     const result = await query(
-      'SELECT * FROM cliente WHERE cpf = $1',
+      'SELECT * FROM Cliente WHERE PessoaCpfPessoa = $1',
       [id]
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Cliente não encontrada' });
+      return res.status(404).json({ error: 'Cliente não encontrado' });
     }
 
     res.json(result.rows[0]);
@@ -91,12 +83,11 @@ exports.obterCliente = async (req, res) => {
 
 exports.atualizarCliente = async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = req.params.id;
+    const { rendaCliente } = req.body;
 
-   
-    // Verifica se a cliente existe
     const existingPersonResult = await query(
-      'SELECT * FROM cliente WHERE cpf = $1',
+      'SELECT * FROM Cliente WHERE PessoaCpfPessoa = $1',
       [id]
     );
 
@@ -104,41 +95,38 @@ exports.atualizarCliente = async (req, res) => {
       return res.status(404).json({ error: 'Cliente não encontrado' });
     }
 
-    // Constrói a query de atualização dinamicamente para campos não nulos
     const currentPerson = existingPersonResult.rows[0];
     const updatedFields = {
+      rendaCliente: rendaCliente !== undefined ? rendaCliente : currentPerson.rendacliente
     };
 
-    // Atualiza a cliente
     const updateResult = await query(
-      'UPDATE cliente SET  WHERE cpf = $1 RETURNING *',
-      [updatedFields.nome_cliente, id]
+      'UPDATE Cliente SET rendaCliente = $1 WHERE PessoaCpfPessoa = $2 RETURNING *',
+      [updatedFields.rendaCliente, id]
     );
 
     res.json(updateResult.rows[0]);
   } catch (error) {
     console.error('Erro ao atualizar cliente:', error);
-
     res.status(500).json({ error: 'Erro interno do servidor' });
   }
 }
 
 exports.deletarCliente = async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
-    // Verifica se a cliente existe
+    const id = req.params.id;
+    
     const existingPersonResult = await query(
-      'SELECT * FROM cliente WHERE cpf = $1',
+      'SELECT * FROM Cliente WHERE PessoaCpfPessoa = $1',
       [id]
     );
 
     if (existingPersonResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Cliente não encontrada' });
+      return res.status(404).json({ error: 'Cliente não encontrado' });
     }
 
-    // Deleta a cliente (as constraints CASCADE cuidarão das dependências)
     await query(
-      'DELETE FROM cliente WHERE cpf = $1',
+      'DELETE FROM Cliente WHERE PessoaCpfPessoa = $1',
       [id]
     );
 
@@ -146,7 +134,6 @@ exports.deletarCliente = async (req, res) => {
   } catch (error) {
     console.error('Erro ao deletar cliente:', error);
 
-    // Verifica se é erro de violação de foreign key (dependências)
     if (error.code === '23503') {
       return res.status(400).json({
         error: 'Não é possível deletar cliente com dependências associadas'
@@ -157,7 +144,6 @@ exports.deletarCliente = async (req, res) => {
   }
 }
 
-// Função para obter cliente por CPF da pessoa
 exports.obterClientePorCpf = async (req, res) => {
   try {
     const cpf = req.params.cpf;
@@ -171,7 +157,7 @@ exports.obterClientePorCpf = async (req, res) => {
       result = await global.mockDatabase.obterClientePorCpf(cpf);
     } else {
       result = await query(
-        'SELECT * FROM cliente WHERE cpf = $1',
+        'SELECT * FROM Cliente WHERE PessoaCpfPessoa = $1',
         [cpf]
       );
     }

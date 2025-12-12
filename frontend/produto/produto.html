@@ -25,8 +25,7 @@
                         <button type="button" id="btnBuscar">🔍 Buscar</button>
 
                         <button type="button" id="btnIncluir" class="btn-primary">Incluir</button>
-                        <button type="button" id="btnAlterar" class="btn-secondary"
-                            style="display: none;">Alterar</button>
+                        <button type="button" id="btnAlterar" class="btn-secondary" style="display: none;">Alterar</button>
                         <button type="button" id="btnExcluir" class="btn-danger" style="display: none;">Excluir</button>
                         <button type="button" id="btnSalvar" class="btn-save" style="display: none;">Salvar</button>
                         <button type="button" id="btnCancelar" class="btn-cancel">Cancelar</button>
@@ -34,28 +33,21 @@
                 </div>
 
                 <fieldset id="formFields">
-                    <legend>Dados da Produto</legend>
+                    <legend>Dados do Produto</legend>
 
                     <div class="form-group">
-                        <label for="nome_produto">Nome do Produto:</label>
-                        <input type="text" id="nome_produto" name="nome_produto" required>
+                        <label for="nomeproduto">Nome do Produto:</label>
+                        <input type="text" id="nomeproduto" name="nomeproduto" required>
                     </div>
                       
                     <div class="form-group">
-                        <label for="preco">Preço:</label>
-                        <input type="number" step="0.01" id="preco" name="preco" required>
+                        <label for="precounitario">Preço Unitário:</label>
+                        <input type="number" step="0.01" id="precounitario" name="precounitario" required>
                     </div>
                       
                     <div class="form-group">
-                        <label for="quantidade_estoque">Quantidade em Estoque:</label>
-                        <input type="number" id="quantidade_estoque" name="quantidade_estoque" required>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label for="id_categoria">Categoria:</label>
-                        <select id="id_categoria" name="id_categoria" required>
-                            <option value="">Selecione uma categoria</option>
-                        </select>
+                        <label for="quantidadeemestoque">Quantidade em Estoque:</label>
+                        <input type="number" id="quantidadeemestoque" name="quantidadeemestoque" required>
                     </div>
 
                     <div class="form-group">
@@ -74,10 +66,9 @@
                     <thead>
                         <tr>
                             <th>ID</th>
-                            <th>Nome</th>      
-                            <th>Preço</th>   
+                            <th>Nome do Produto</th>      
+                            <th>Preço Unitário</th>   
                             <th>Quantidade em Estoque</th>
-                            <th>Categoria</th>
                             <th>Imagem</th>                   
                         </tr>
                     </thead>
@@ -100,4 +91,3 @@
 </body>
 
 </html>
-

@@ -6,19 +6,17 @@ exports.abrirCrudFuncionario = (req, res) => {
   res.sendFile(path.join(__dirname, "../../frontend/funcionario/funcionario.html"));
 };
 
-// MODIFICADO: Agora retorna o nome da cargo junto com os dados do funcionario
 exports.listarFuncionarios = async (req, res) => {
   try {
-    // JOIN com a tabela cargo para obter o nome da cargo
     const result = await query(`
       SELECT 
-        p.cpf,
-        p.salario,
-        p.id_cargo,
-        c.nome_cargo
-      FROM funcionario p
-      INNER JOIN cargo c ON p.id_cargo = c.id_cargo
-      ORDER BY p.cpf
+        f.PessoaCpfPessoa as cpf,
+        f.salario,
+        f.CargoIdCargo as id_cargo,
+        c.nomeCargo as nome_cargo
+      FROM Funcionario f
+      INNER JOIN Cargo c ON f.CargoIdCargo = c.idCargo
+      ORDER BY f.PessoaCpfPessoa
     `);
     
     res.json(result.rows);
@@ -33,7 +31,6 @@ exports.criarFuncionario = async (req, res) => {
   try {
     const { cpf, salario, id_cargo } = req.body;
 
-    // Validação básica
     if (!cpf || !salario || !id_cargo) {
       return res.status(400).json({ 
         error: "CPF, salário e cargo são obrigatórios" 
@@ -55,7 +52,7 @@ exports.criarFuncionario = async (req, res) => {
       });
     } else {
       result = await query(
-        "INSERT INTO funcionario (cpf, salario, id_cargo) VALUES ($1, $2, $3) RETURNING *",
+        "INSERT INTO Funcionario (PessoaCpfPessoa, salario, CargoIdCargo) VALUES ($1, $2, $3) RETURNING *",
         [cpf, salario, id_cargo]
       );
     }
@@ -64,14 +61,12 @@ exports.criarFuncionario = async (req, res) => {
   } catch (error) {
     console.error("Erro ao criar funcionario:", error);
 
-    // Verifica se é erro de CPF duplicado
     if (error.code === "23505") {
       return res.status(409).json({
         error: "Funcionário já existe para este CPF"
       });
     }
 
-    // Verifica se é erro de violação de constraint NOT NULL
     if (error.code === "23502") {
       return res.status(400).json({
         error: "Dados obrigatórios não fornecidos"
@@ -84,19 +79,19 @@ exports.criarFuncionario = async (req, res) => {
 
 exports.obterFuncionario = async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
+    const id = req.params.id;
 
-    if (isNaN(id)) {
-      return res.status(400).json({ error: "CPF deve ser um número válido" });
+    if (!id) {
+      return res.status(400).json({ error: "CPF deve ser válido" });
     }
 
     const result = await query(
-      "SELECT * FROM funcionario WHERE cpf = $1",
+      "SELECT * FROM Funcionario WHERE PessoaCpfPessoa = $1",
       [id]
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ error: "Funcionario não encontrada" });
+      return res.status(404).json({ error: "Funcionario não encontrado" });
     }
 
     res.json(result.rows[0]);
@@ -107,23 +102,21 @@ exports.obterFuncionario = async (req, res) => {
 };
 
 exports.atualizarFuncionario = async (req, res) => {
-  console.log("REQ.BODY:", req.body); // <--- mostra o que chegou do frontend
+  console.log("REQ.BODY:", req.body);
   try {
-    const id = parseInt(req.params.id);
+    const id = req.params.id;
     const { salario, id_cargo } = req.body;
 
     if (isNaN(salario)) {
-      return res.status(400).json({ error: "Preço deve ser número válido" });
+      return res.status(400).json({ error: "Salário deve ser número válido" });
     }
 
-    // Validação para id_cargo
     if (isNaN(id_cargo) || id_cargo === null || id_cargo === undefined) {
-      return res.status(400).json({ error: "ID da cargo é obrigatório e deve ser um número válido" });
+      return res.status(400).json({ error: "ID do cargo é obrigatório e deve ser um número válido" });
     }
 
-    // Verifica se a funcionario existe
     const existingPersonResult = await query(
-      "SELECT * FROM funcionario WHERE cpf = $1",
+      "SELECT * FROM Funcionario WHERE PessoaCpfPessoa = $1",
       [id]
     );
 
@@ -131,49 +124,44 @@ exports.atualizarFuncionario = async (req, res) => {
       return res.status(404).json({ error: "Funcionario não encontrado" });
     }
 
-    // Constrói a query de atualização dinamicamente para campos não nulos
     const currentPerson = existingPersonResult.rows[0];
     const updatedFields = {
       salario: salario !== undefined ? salario : currentPerson.salario,
-      id_cargo: id_cargo !== undefined ? id_cargo : currentPerson.id_cargo,
+      id_cargo: id_cargo !== undefined ? id_cargo : currentPerson.cargoidcargo,
     };
 
-    // Atualiza a funcionario
     const updateResult = await query(
-      `UPDATE funcionario 
-       SET salario = $1, id_cargo = $2 WHERE cpf = $3 RETURNING *`,
-      [ updatedFields.salario, updatedFields.id_cargo, id]
+      `UPDATE Funcionario 
+       SET salario = $1, CargoIdCargo = $2 WHERE PessoaCpfPessoa = $3 RETURNING *`,
+      [updatedFields.salario, updatedFields.id_cargo, id]
     );
 
     res.json(updateResult.rows[0]);
   } catch (error) {
     console.error("Erro ao atualizar funcionario:", error);
-
     res.status(500).json({ error: "Erro interno do servidor" });
   }
 };
 
 exports.deletarFuncionario = async (req, res) => {
   try {
-    const id = parseInt(req.params.id);
-    // Verifica se a funcionario existe
+    const id = req.params.id;
+    
     const existingPersonResult = await query(
-      "SELECT * FROM funcionario WHERE cpf = $1",
+      "SELECT * FROM Funcionario WHERE PessoaCpfPessoa = $1",
       [id]
     );
 
     if (existingPersonResult.rows.length === 0) {
-      return res.status(404).json({ error: "Funcionario não encontrada" });
+      return res.status(404).json({ error: "Funcionario não encontrado" });
     }
 
-    // Deleta a funcionario (as constraints CASCADE cuidarão das dependências)
-    await query("DELETE FROM funcionario WHERE cpf = $1", [id]);
+    await query("DELETE FROM Funcionario WHERE PessoaCpfPessoa = $1", [id]);
 
     res.status(204).send();
   } catch (error) {
     console.error("Erro ao deletar funcionario:", error);
 
-    // Verifica se é erro de violação de foreign key (dependências)
     if (error.code === "23503") {
       return res.status(400).json({
         error: "Não é possível deletar funcionario com dependências associadas",
@@ -184,8 +172,6 @@ exports.deletarFuncionario = async (req, res) => {
   }
 };
 
-
-// Função para obter funcionário por CPF da pessoa
 exports.obterFuncionarioPorCpf = async (req, res) => {
   try {
     const cpf = req.params.cpf;
@@ -200,13 +186,13 @@ exports.obterFuncionarioPorCpf = async (req, res) => {
     } else {
       result = await query(`
         SELECT 
-          f.cpf,
+          f.PessoaCpfPessoa as cpf,
           f.salario,
-          f.id_cargo,
-          c.nome_cargo
-        FROM funcionario f
-        INNER JOIN cargo c ON f.id_cargo = c.id_cargo
-        WHERE f.cpf = $1
+          f.CargoIdCargo as id_cargo,
+          c.nomeCargo as nome_cargo
+        FROM Funcionario f
+        INNER JOIN Cargo c ON f.CargoIdCargo = c.idCargo
+        WHERE f.PessoaCpfPessoa = $1
       `, [cpf]);
     }
 

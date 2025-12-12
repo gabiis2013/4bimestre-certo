@@ -1,6 +1,7 @@
+
 // Configuração da API, IP e porta.
 const API_BASE_URL = 'http://localhost:3001';
-let currentPagamentoId = null;
+let currentPersonId = null;
 let operacao = null;
 
 // Elementos do DOM
@@ -28,9 +29,8 @@ btnExcluir.addEventListener('click', excluirPagamento);
 btnCancelar.addEventListener('click', cancelarOperacao);
 btnSalvar.addEventListener('click', salvarOperacao);
 
-// Inicializa botões e campos
-mostrarBotoes(true, false, false, false, false, false);
-bloquearCampos(false);
+mostrarBotoes(true, false, false, false, false, false);// mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
+bloquearCampos(false);//libera pk e bloqueia os demais campos
 
 // Função para mostrar mensagens
 function mostrarMensagem(texto, tipo = 'info') {
@@ -41,19 +41,23 @@ function mostrarMensagem(texto, tipo = 'info') {
 }
 
 function bloquearCampos(bloquearPrimeiro) {
-    const inputs = form.querySelectorAll('input');
+    const inputs = form.querySelectorAll('input, select');
     inputs.forEach((input, index) => {
         if (index === 0) {
-            input.disabled = bloquearPrimeiro; // ID bloqueia/libera conforme parâmetro
+            // Primeiro elemento - bloqueia se bloquearPrimeiro for true, libera se for false
+            input.disabled = bloquearPrimeiro;
         } else {
-            input.disabled = !bloquearPrimeiro; // outros fazem o oposto
+            // Demais elementos - faz o oposto do primeiro
+            input.disabled = !bloquearPrimeiro;
         }
     });
 }
 
+// Função para limpar formulário
 function limparFormulario() {
     form.reset();
 }
+
 
 function mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar) {
     btnBuscar.style.display = btBuscar ? 'inline-block' : 'none';
@@ -64,138 +68,188 @@ function mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCa
     btnCancelar.style.display = btCancelar ? 'inline-block' : 'none';
 }
 
-// Buscar pagamento por ID
+// Função para formatar data para exibição
+function formatarData(dataString) {
+    if (!dataString) return '';
+    const data = new Date(dataString);
+    return data.toLocaleDateString('pt-BR');
+}
+
+// Função para converter data para formato ISO
+function converterDataParaISO(dataString) {
+    if (!dataString) return null;
+    return new Date(dataString).toISOString();
+}
+
+// Função para buscar pagamento por ID
 async function buscarPagamento() {
     const id = searchId.value.trim();
     if (!id) {
         mostrarMensagem('Digite um ID para buscar', 'warning');
         return;
     }
-
+    bloquearCampos(false);
+    //focus no campo searchId
+    searchId.focus();
     try {
         const response = await fetch(`${API_BASE_URL}/pagamento/${id}`);
+
         if (response.ok) {
             const pagamento = await response.json();
             preencherFormulario(pagamento);
-            mostrarBotoes(true, false, true, true, false, false);
+
+            mostrarBotoes(true, false, true, true, false, false);// mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
             mostrarMensagem('Pagamento encontrado!', 'success');
+
         } else if (response.status === 404) {
             limparFormulario();
             searchId.value = id;
-            mostrarBotoes(true, true, false, false, false, false);
-            mostrarMensagem('Pagamento não encontrado. Você pode incluir um novo.', 'info');
-            bloquearCampos(true);
-            document.getElementById('id_pedido').focus();
+            mostrarBotoes(true, true, false, false, false, false); //mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
+            mostrarMensagem('Pagamento não encontrado. Você pode incluir um novo pagamento.', 'info');
+            bloquearCampos(false);//bloqueia a pk e libera os demais campos
+            //enviar o foco para o campo de nome
         } else {
             throw new Error('Erro ao buscar pagamento');
         }
     } catch (error) {
-        console.error(error);
+        console.error('Erro:', error);
         mostrarMensagem('Erro ao buscar pagamento', 'error');
     }
 }
 
-// Preencher formulário com dados do pagamento
+// Função para preencher formulário com dados da pagamento
 function preencherFormulario(pagamento) {
-    currentPagamentoId = pagamento.id_pagamento;
-    searchId.value = pagamento.id_pagamento;
-    document.getElementById('id_pedido').value = pagamento.id_pedido || '';
-    document.getElementById('data_pagamento').value = pagamento.data_pagamento ? pagamento.data_pagamento.split('T')[0] : '';
-    document.getElementById('valor_total').value = pagamento.valor_total || '';
+    currentPersonId = pagamento.idpagamento;
+    searchId.value = pagamento.idpagamento;
+    document.getElementById('pedidoidpedido').value = pagamento.pedidoidpedido || '';
+    document.getElementById('datapagamento').value = pagamento.datapagamento || '';
+    document.getElementById('valortotalpagamento').value = pagamento.valortotalpagamento || ''; 
+    
+    // Formatação da data para input type="date"
+    if (pagamento.datapagamento) {
+        const data = new Date(pagamento.datapagamento);
+        const dataFormatada = data.toISOString().split('T')[0];
+        document.getElementById('datapagamento').value = dataFormatada;
+    } else {
+        document.getElementById('datapagamento').value = '';
+    }
+    
 }
 
-// Incluir novo pagamento
-function incluirPagamento() {
-    mostrarMensagem('Digite os dados do novo pagamento', 'info');
-    currentPagamentoId = null;
+
+// Função para incluir pagamento
+async function incluirPagamento() {
+
+    mostrarMensagem('Digite os dados!', 'success');
+    currentPersonId = searchId.value;
+    // console.log('Incluir nova pagamento - currentPersonId: ' + currentPersonId);
     limparFormulario();
+    searchId.value = currentPersonId;
     bloquearCampos(true);
-    mostrarBotoes(false, false, false, false, true, true);
-    document.getElementById('id_pedido').focus();
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+    mostrarBotoes(false, false, false, false, true, true); // mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
+    document.getElementById('pedidoidpedido').focus();
     operacao = 'incluir';
+    // console.log('fim nova pagamento - currentPersonId: ' + currentPersonId);
 }
 
-// Alterar pagamento existente
-function alterarPagamento() {
-    mostrarMensagem('Altere os dados do pagamento', 'info');
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Função para alterar pagamento
+async function alterarPagamento() {
+    mostrarMensagem('Digite os dados!', 'success');
     bloquearCampos(true);
-    mostrarBotoes(false, false, false, false, true, true);
-    document.getElementById('id_pedido').focus();
+    mostrarBotoes(false, false, false, false, true, true);// mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
+    document.getElementById('pedidoidpedido').focus();
     operacao = 'alterar';
 }
 
-// Excluir pagamento
-function excluirPagamento() {
-    mostrarMensagem('Excluindo pagamento...', 'warning');
-    currentPagamentoId = searchId.value;
+// Função para excluir pagamento
+async function excluirPagamento() {
+    mostrarMensagem('Excluindo pagamento...', 'info');
+    currentPersonId = searchId.value;
+    //bloquear searchId
     searchId.disabled = true;
-    bloquearCampos(false);
-    mostrarBotoes(false, false, false, false, true, true);
+    bloquearCampos(false); // libera os demais campos
+    mostrarBotoes(false, false, false, false, true, true);// mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)           
     operacao = 'excluir';
 }
 
-// Salvar operação (incluir, alterar ou excluir)
 async function salvarOperacao() {
+    console.log('Operação:', operacao + ' - currentPersonId: ' + currentPersonId + ' - searchId: ' + searchId.value);
+
     const formData = new FormData(form);
     const pagamento = {
-        id_pedido: formData.get('id_pedido'),
-        data_pagamento: formData.get('data_pagamento'),
-        valor_total: formData.get('valor_total')
+        idpagamento: searchId.value,
+        pedidoidpedido: formData.get('pedidoidpedido'),
+        datapagamento: formData.get('datapagamento'),
+        valortotalpagamento: formData.get('valortotalpagamento'),            
     };
     let response = null;
-
     try {
         if (operacao === 'incluir') {
             response = await fetch(`${API_BASE_URL}/pagamento`, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json'
+                },
                 body: JSON.stringify(pagamento)
             });
         } else if (operacao === 'alterar') {
-            response = await fetch(`${API_BASE_URL}/pagamento/${currentPagamentoId}`, {
+            response = await fetch(`${API_BASE_URL}/pagamento/${currentPersonId}`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json'
+                },
                 body: JSON.stringify(pagamento)
             });
         } else if (operacao === 'excluir') {
-            response = await fetch(`${API_BASE_URL}/pagamento/${currentPagamentoId}`, {
+            // console.log('Excluindo pagamento com ID:', currentPersonId);
+            response = await fetch(`${API_BASE_URL}/pagamento/${currentPersonId}`, {
                 method: 'DELETE'
             });
+            console.log('Pagamento excluído' + response.status);
         }
-
-        if (response.ok) {
-            mostrarMensagem(`Operação ${operacao} realizada com sucesso!`, 'success');
+        if (response.ok && (operacao === 'incluir' || operacao === 'alterar')) {
+            const novoPagamento = await response.json();
+            mostrarMensagem('Operação ' + operacao + ' realizada com sucesso!', 'success');
             limparFormulario();
             carregarPagamentos();
-        } else {
+
+        } else if (operacao !== 'excluir') {
             const error = await response.json();
-            mostrarMensagem(error.error || `Erro ao ${operacao} pagamento`, 'error');
+            mostrarMensagem(error.error || 'Erro ao incluir pagamento', 'error');
+        } else {
+            mostrarMensagem('Pagamento excluído com sucesso!', 'success');
+            limparFormulario();
+            carregarPagamentos();
         }
     } catch (error) {
-        console.error(error);
-        mostrarMensagem('Erro na operação', 'error');
+        console.error('Erro:', error);
+        mostrarMensagem('Erro ao incluir ou alterar o pagamento', 'error');
     }
 
-    mostrarBotoes(true, false, false, false, false, false);
-    bloquearCampos(false);
-    searchId.disabled = false;
-    searchId.focus();
+    mostrarBotoes(true, false, false, false, false, false);// mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
+    bloquearCampos(false);//libera pk e bloqueia os demais campos
+    document.getElementById('searchId').focus();
 }
 
-// Cancelar operação
+// Função para cancelar operação
 function cancelarOperacao() {
     limparFormulario();
-    mostrarBotoes(true, false, false, false, false, false);
-    bloquearCampos(false);
-    searchId.disabled = false;
-    searchId.focus();
+    mostrarBotoes(true, false, false, false, false, false);// mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
+    bloquearCampos(false);//libera pk e bloqueia os demais campos
+    document.getElementById('searchId').focus();
     mostrarMensagem('Operação cancelada', 'info');
 }
 
-// Carregar lista de pagamentos
+// Função para carregar lista de pagamentos
 async function carregarPagamentos() {
     try {
         const response = await fetch(`${API_BASE_URL}/pagamento`);
+    //    debugger
         if (response.ok) {
             const pagamentos = await response.json();
             renderizarTabelaPagamentos(pagamentos);
@@ -203,27 +257,33 @@ async function carregarPagamentos() {
             throw new Error('Erro ao carregar pagamentos');
         }
     } catch (error) {
-        console.error(error);
+        console.error('Erro:', error);
         mostrarMensagem('Erro ao carregar lista de pagamentos', 'error');
     }
 }
 
-// Renderizar tabela de pagamentos
+// Função para renderizar tabela de pagamentos
 function renderizarTabelaPagamentos(pagamentos) {
     pagamentosTableBody.innerHTML = '';
+
     pagamentos.forEach(pagamento => {
         const row = document.createElement('tr');
         row.innerHTML = `
-            <td><button class="btn-id" onclick="selecionarPagamento(${pagamento.id_pagamento})">${pagamento.id_pagamento}</button></td>
-            <td>${pagamento.id_pedido}</td>
-            <td>${pagamento.data_pagamento ? pagamento.data_pagamento.split('T')[0] : ''}</td>
-            <td>${pagamento.valor_total}</td>
-        `;
+                    <td>
+                        <button class="btn-id" onclick="selecionarPagamento(${pagamento.idpagamento})">
+                            ${pagamento.idpagamento}
+                        </button>
+                    </td>
+                    <td>${pagamento.pedidoidpedido}</td>
+                    <td>${pagamento.datapagamento}</td>
+                    <td>${pagamento.valortotalpagamento}</td>
+                                 
+                `;
         pagamentosTableBody.appendChild(row);
     });
 }
 
-// Selecionar pagamento da tabela
+// Função para selecionar pagamento da tabela
 async function selecionarPagamento(id) {
     searchId.value = id;
     await buscarPagamento();

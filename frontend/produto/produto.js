@@ -1,4 +1,3 @@
-// Configuração da API, IP e porta.
 const API_BASE_URL = 'http://localhost:3001';
 let currentPersonId = null;
 let operacao = null;
@@ -20,7 +19,6 @@ const imagemPreview = document.getElementById('imagemPreview');
 // Carregar lista de produtos ao inicializar
 document.addEventListener('DOMContentLoaded', () => {
     carregarProdutos();
-    carregarCategorias();
 });
 
 // Event Listeners
@@ -45,8 +43,8 @@ imagemInput.addEventListener('change', function(e) {
     }
 });
 
-mostrarBotoes(true, false, false, false, false, false);// mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
-bloquearCampos(false);//libera pk e bloqueia os demais campos
+mostrarBotoes(true, false, false, false, false, false);
+bloquearCampos(false);
 
 // Função para mostrar mensagens
 function mostrarMensagem(texto, tipo = 'info') {
@@ -60,10 +58,8 @@ function bloquearCampos(bloquearPrimeiro) {
     const inputs = form.querySelectorAll('input, select');
     inputs.forEach((input, index) => {
         if (index === 0) {
-            // Primeiro elemento - bloqueia se bloquearPrimeiro for true, libera se for false
             input.disabled = bloquearPrimeiro;
         } else {
-            // Demais elementos - faz o oposto do primeiro
             input.disabled = !bloquearPrimeiro;
         }
     });
@@ -85,19 +81,6 @@ function mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCa
     btnCancelar.style.display = btCancelar ? 'inline-block' : 'none';
 }
 
-// Função para formatar data para exibição
-function formatarData(dataString) {
-    if (!dataString) return '';
-    const data = new Date(dataString);
-    return data.toLocaleDateString('pt-BR');
-}
-
-// Função para converter data para formato ISO
-function converterDataParaISO(dataString) {
-    if (!dataString) return null;
-    return new Date(dataString).toISOString();
-}
-
 // Função para buscar produto por ID
 async function buscarProduto() {
     const id = searchId.value.trim();
@@ -106,25 +89,22 @@ async function buscarProduto() {
         return;
     }
     bloquearCampos(false);
-    //focus no campo searchId
     searchId.focus();
+    
     try {
         const response = await fetch(`${API_BASE_URL}/produtos/${id}`);
 
         if (response.ok) {
             const produto = await response.json();
             preencherFormulario(produto);
-
-            mostrarBotoes(true, false, true, true, false, false);// mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
+            mostrarBotoes(true, false, true, true, false, false);
             mostrarMensagem('Produto encontrado!', 'success');
-
         } else if (response.status === 404) {
             limparFormulario();
             searchId.value = id;
-            mostrarBotoes(true, true, false, false, false, false); //mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
+            mostrarBotoes(true, true, false, false, false, false);
             mostrarMensagem('Produto não encontrado. Você pode incluir um novo produto.', 'info');
-            bloquearCampos(false);//bloqueia a pk e libera os demais campos
-            //enviar o foco para o campo de nome
+            bloquearCampos(false);
         } else {
             throw new Error('Erro ao buscar produto');
         }
@@ -134,14 +114,13 @@ async function buscarProduto() {
     }
 }
 
-// Função para preencher formulário com dados da produto
+// Função para preencher formulário com dados do produto
 function preencherFormulario(produto) {
-    currentPersonId = produto.id_produto;
-    searchId.value = produto.id_produto;
-    document.getElementById('nome_produto').value = produto.nome_produto || '';
-    document.getElementById('preco').value = produto.preco || '';
-    document.getElementById('quantidade_estoque').value = produto.quantidade_estoque || '';
-    document.getElementById('id_categoria').value = produto.id_categoria || '';
+    currentPersonId = produto.idproduto;
+    searchId.value = produto.idproduto;
+    document.getElementById('nomeproduto').value = produto.nomeproduto || '';
+    document.getElementById('precounitario').value = produto.precounitario || '';
+    document.getElementById('quantidadeemestoque').value = produto.quantidadeemestoque || '';
     
     // Exibir imagem se existir
     if (produto.imagem_path) {
@@ -156,15 +135,12 @@ async function incluirProduto() {
     mostrarMensagem('Digite os dados!', 'success');
     currentPersonId = searchId.value;
     limparFormulario();
-    // mantém o ID buscado
     searchId.value = currentPersonId;
     bloquearCampos(true);
     mostrarBotoes(false, false, false, false, true, true); 
-    // foca no primeiro campo (nome do produto)
-    document.getElementById('nome_produto').focus();
-    // garante que preco e quantidade_estoque começam limpos
-    document.getElementById('preco').value = '';
-    document.getElementById('quantidade_estoque').value = '';
+    document.getElementById('nomeproduto').focus();
+    document.getElementById('precounitario').value = '';
+    document.getElementById('quantidadeemestoque').value = '';
     operacao = 'incluir';
 }
 
@@ -173,23 +149,19 @@ async function alterarProduto() {
     mostrarMensagem('Digite os dados!', 'success');
     bloquearCampos(true);
     mostrarBotoes(false, false, false, false, true, true); 
-    // foca no primeiro campo editável
-    document.getElementById('nome_produto').focus();
-    // garante que os campos de preço e estoque estão liberados
-    document.getElementById('preco').disabled = false;
-    document.getElementById('quantidade_estoque').disabled = false;
+    document.getElementById('nomeproduto').focus();
+    document.getElementById('precounitario').disabled = false;
+    document.getElementById('quantidadeemestoque').disabled = false;
     operacao = 'alterar';
 }
 
-// CORRIGIDA: Função para excluir produto
+// Função para excluir produto
 async function excluirProduto() {
-    // Verifica se há um produto selecionado
     if (!currentPersonId) {
         mostrarMensagem('Nenhum produto selecionado para exclusão', 'warning');
         return;
     }
 
-    // Confirma a exclusão
     if (!confirm(`Tem certeza que deseja excluir o produto ${currentPersonId}?`)) {
         return;
     }
@@ -222,12 +194,11 @@ async function excluirProduto() {
     }
 }
 
-// CORRIGIDA: Função salvarOperacao
+// Função salvarOperacao
 async function salvarOperacao() {
     console.log('Operação:', operacao + ' - currentPersonId: ' + currentPersonId + ' - searchId: ' + searchId.value);
 
     if (operacao === 'excluir') {
-        // Para exclusão, chama a função específica
         await excluirProduto();
         return;
     }
@@ -235,15 +206,10 @@ async function salvarOperacao() {
     // Para incluir e alterar, usa FormData
     const formData = new FormData(form);
     
-    // Verificar se id_categoria foi selecionado
-    const idCategoria = formData.get('id_categoria');
-    if (!idCategoria || idCategoria === '') {
-        mostrarMensagem('Por favor, selecione uma categoria', 'warning');
-        return;
+    // Adicionar o ID do produto ao FormData (somente para alterar)
+    if (operacao === 'alterar') {
+        formData.set('idproduto', currentPersonId);
     }
-
-    // Adicionar o ID do produto ao FormData
-    formData.set('id_produto', searchId.value);
     
     let response = null;
     try {
@@ -260,7 +226,7 @@ async function salvarOperacao() {
         }
 
         if (response && response.ok) {
-            const novaProduto = await response.json();
+            const novoProduto = await response.json();
             mostrarMensagem('Operação ' + operacao + ' realizada com sucesso!', 'success');
             limparFormulario();
             carregarProdutos();
@@ -302,47 +268,28 @@ async function carregarProdutos() {
     }
 }
 
-async function carregarCategorias() {
-    try {
-        const response = await fetch(`${API_BASE_URL}/categorias`);
-        if (!response.ok) throw new Error("Erro ao carregar categorias");
-
-        const categorias = await response.json();
-        const selectCategoria = document.getElementById('id_categoria');
-        
-        selectCategoria.innerHTML = '<option value="">Selecione uma categoria</option>';
-
-        categorias.forEach(cat => {
-            const option = document.createElement('option');
-            option.value = cat.id_categoria;
-            option.textContent = cat.nome_categoria;
-            selectCategoria.appendChild(option);
-        });
-    } catch (error) {
-        console.error("Erro ao carregar categorias:", error);
-        mostrarMensagem("Erro ao carregar categorias", "error");
-    }
-}
-
 function renderizarTabelaProdutos(produtos) {
     produtosTableBody.innerHTML = '';
 
     produtos.forEach(produto => {
         const row = document.createElement('tr');
-        const imagemHtml = produto.imagem_produto 
-            ? `<img src="${produto.imagem_produto}" alt="Imagem do produto" class="table-image" style="width: 50px; height: 50px; object-fit: cover;">`
-            : 'Sem imagem';
+        
+        // Verificar se existe imagem para este produto
+        const imagemHtml = `<img src="/uploads/images/${produto.idproduto}.png" 
+                                 alt="Imagem do produto" 
+                                 class="table-image" 
+                                 onerror="this.onerror=null; this.src='/uploads/images/${produto.idproduto}.jpg'; this.onerror=function(){this.style.display='none'; this.parentElement.innerHTML='Sem imagem';}"
+                                 style="width: 50px; height: 50px; object-fit: cover;">`;
             
         row.innerHTML = `
             <td>
-                <button class="btn-id" onclick="selecionarProduto(${produto.id_produto})">
-                    ${produto.id_produto}
+                <button class="btn-id" onclick="selecionarProduto(${produto.idproduto})">
+                    ${produto.idproduto}
                 </button>
             </td>
-            <td>${produto.nome_produto}</td>
-            <td>R$ ${Number(produto.preco).toFixed(2)}</td>
-            <td>${produto.quantidade_estoque}</td>
-            <td>${produto.nome_categoria || 'Categoria não encontrada'}</td>
+            <td>${produto.nomeproduto}</td>
+            <td>R$ ${Number(produto.precounitario).toFixed(2)}</td>
+            <td>${produto.quantidadeemestoque}</td>
             <td>${imagemHtml}</td>
         `;
         produtosTableBody.appendChild(row);

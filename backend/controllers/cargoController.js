@@ -11,7 +11,7 @@ exports.abrirCrudCargo = (req, res) => {
 
 exports.listarCargos = async (req, res) => {
   try {
-    const result = await query('SELECT * FROM cargo ORDER BY id_cargo');
+    const result = await query('SELECT * FROM cargo ORDER BY idcargo');
     // console.log('Resultado do SELECT:', result.rows);//verifica se está retornando algo
     res.json(result.rows);
   } catch (error) {
@@ -23,23 +23,25 @@ exports.listarCargos = async (req, res) => {
 exports.criarCargo = async (req, res) => {
   //  console.log('Criando cargo com dados:', req.body);
   try {
-    const { id_cargo, nome_cargo} = req.body;
+    const { idcargo, nomecargo} = req.body;
 
     // Validação básica
-    if (!nome_cargo) {
-      return res.status(400).json({
-        error: 'Nome do cargo é obrigatório'
-      });
-    }
+if (!nomecargo) {
+  return res.status(400).json({
+    error: 'O campo nomecargo é obrigatório'
+  });
+}
 
     const result = await query(
-      'INSERT INTO cargo (id_cargo, nome_cargo) VALUES ($1, $2) RETURNING *',
-      [id_cargo, nome_cargo]
+      'INSERT INTO cargo (idcargo, nomecargo) VALUES ($1, $2) RETURNING *',
+      [idcargo, nomecargo]
     );
 
     res.status(201).json(result.rows[0]);
   } catch (error) {
     console.error('Erro ao criar cargo:', error);
+
+   
 
     // Verifica se é erro de violação de constraint NOT NULL
     if (error.code === '23502') {
@@ -61,7 +63,7 @@ exports.obterCargo = async (req, res) => {
     }
 
     const result = await query(
-      'SELECT * FROM cargo WHERE id_cargo = $1',
+      'SELECT * FROM cargo WHERE idcargo = $1',
       [id]
     );
 
@@ -79,35 +81,37 @@ exports.obterCargo = async (req, res) => {
 exports.atualizarCargo = async (req, res) => {
   try {
     const id = parseInt(req.params.id);
-    const { nome_cargo } = req.body;
+    const { nomecargo } = req.body;
 
    
     // Verifica se a cargo existe
     const existingPersonResult = await query(
-      'SELECT * FROM cargo WHERE id_cargo = $1',
+      'SELECT * FROM cargo WHERE idcargo = $1',
       [id]
     );
 
     if (existingPersonResult.rows.length === 0) {
-      return res.status(404).json({ error: 'Cargo não encontrado' });
+      return res.status(404).json({ error: 'Cargo não encontrada' });
     }
 
     // Constrói a query de atualização dinamicamente para campos não nulos
     const currentPerson = existingPersonResult.rows[0];
     const updatedFields = {
-      nome_cargo: nome_cargo !== undefined ? nome_cargo : currentPerson.nome_cargo
+      nomecargo: nomecargo !== undefined ? nomecargo : currentPerson.nomecargo    
     };
+  
 
     // Atualiza a cargo
     const updateResult = await query(
-      'UPDATE cargo SET nome_cargo = $1 WHERE id_cargo = $2 RETURNING *',
-      [updatedFields.nome_cargo, id]
+      'UPDATE cargo SET nomecargo = $1 WHERE idcargo = $2 RETURNING *',
+      [updatedFields.nomecargo, id]
     );
 
     res.json(updateResult.rows[0]);
   } catch (error) {
     console.error('Erro ao atualizar cargo:', error);
 
+    
     res.status(500).json({ error: 'Erro interno do servidor' });
   }
 }
@@ -117,7 +121,7 @@ exports.deletarCargo = async (req, res) => {
     const id = parseInt(req.params.id);
     // Verifica se a cargo existe
     const existingPersonResult = await query(
-      'SELECT * FROM cargo WHERE id_cargo = $1',
+      'SELECT * FROM cargo WHERE idcargo = $1',
       [id]
     );
 
@@ -127,7 +131,7 @@ exports.deletarCargo = async (req, res) => {
 
     // Deleta a cargo (as constraints CASCADE cuidarão das dependências)
     await query(
-      'DELETE FROM cargo WHERE id_cargo = $1',
+      'DELETE FROM cargo WHERE idcargo = $1',
       [id]
     );
 
@@ -145,3 +149,6 @@ exports.deletarCargo = async (req, res) => {
     res.status(500).json({ error: 'Erro interno do servidor' });
   }
 }
+
+
+

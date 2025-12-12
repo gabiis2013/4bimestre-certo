@@ -92,7 +92,7 @@ async function buscarCargo() {
     //focus no campo searchId
     searchId.focus();
     try {
-        const response = await fetch(`${API_BASE_URL}/cargos/${id}`);
+        const response = await fetch(`${API_BASE_URL}/cargo/${id}`);
 
         if (response.ok) {
             const cargo = await response.json();
@@ -105,7 +105,7 @@ async function buscarCargo() {
             limparFormulario();
             searchId.value = id;
             mostrarBotoes(true, true, false, false, false, false); //mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
-            mostrarMensagem('Cargo não encontrado. Você pode incluir um novo cargo.', 'info');
+            mostrarMensagem('Cargo não encontrada. Você pode incluir um novo cargo.', 'info');
             bloquearCampos(false);//bloqueia a pk e libera os demais campos
             //enviar o foco para o campo de nome
         } else {
@@ -119,10 +119,10 @@ async function buscarCargo() {
 
 // Função para preencher formulário com dados da cargo
 function preencherFormulario(cargo) {
-    currentPersonId = cargo.id_cargo;
-    searchId.value = cargo.id_cargo;
-    document.getElementById('nome_cargo').value = cargo.nome_cargo || '';
-    }
+    currentPersonId = cargo.idcargo;
+    searchId.value = cargo.idcargo;
+    document.getElementById('nomecargo').value = cargo.nomecargo || '';  
+}
 
 
 // Função para incluir cargo
@@ -136,7 +136,7 @@ async function incluirCargo() {
     bloquearCampos(true);
 
     mostrarBotoes(false, false, false, false, true, true); // mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
-    document.getElementById('nome_cargo').focus();
+    document.getElementById('nomecargo').focus();
     operacao = 'incluir';
     // console.log('fim nova cargo - currentPersonId: ' + currentPersonId);
 }
@@ -146,7 +146,7 @@ async function alterarCargo() {
     mostrarMensagem('Digite os dados!', 'success');
     bloquearCampos(true);
     mostrarBotoes(false, false, false, false, true, true);// mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
-    document.getElementById('nome_cargo').focus();
+    document.getElementById('nomecargo').focus();
     operacao = 'alterar';
 }
 
@@ -166,13 +166,13 @@ async function salvarOperacao() {
 
     const formData = new FormData(form);
     const cargo = {
-        id_cargo: searchId.value,
-        nome_cargo: formData.get('nome_cargo')      
+        idcargo: searchId.value,
+        nomecargo: formData.get('nomecargo'),            
     };
     let response = null;
     try {
         if (operacao === 'incluir') {
-            response = await fetch(`${API_BASE_URL}/cargos`, {
+            response = await fetch(`${API_BASE_URL}/cargo`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -180,7 +180,7 @@ async function salvarOperacao() {
                 body: JSON.stringify(cargo)
             });
         } else if (operacao === 'alterar') {
-            response = await fetch(`${API_BASE_URL}/cargos/${currentPersonId}`, {
+            response = await fetch(`${API_BASE_URL}/cargo/${currentPersonId}`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json'
@@ -189,13 +189,13 @@ async function salvarOperacao() {
             });
         } else if (operacao === 'excluir') {
             // console.log('Excluindo cargo com ID:', currentPersonId);
-            response = await fetch(`${API_BASE_URL}/cargos/${currentPersonId}`, {
+            response = await fetch(`${API_BASE_URL}/cargo/${currentPersonId}`, {
                 method: 'DELETE'
             });
             console.log('Cargo excluído' + response.status);
         }
         if (response.ok && (operacao === 'incluir' || operacao === 'alterar')) {
-            const novaCargo = await response.json();
+            const novoCargo = await response.json();
             mostrarMensagem('Operação ' + operacao + ' realizada com sucesso!', 'success');
             limparFormulario();
             carregarCargos();
@@ -204,13 +204,13 @@ async function salvarOperacao() {
             const error = await response.json();
             mostrarMensagem(error.error || 'Erro ao incluir cargo', 'error');
         } else {
-            mostrarMensagem('Cargo excluída com sucesso!', 'success');
+            mostrarMensagem('Cargo excluído com sucesso!', 'success');
             limparFormulario();
             carregarCargos();
         }
     } catch (error) {
         console.error('Erro:', error);
-        mostrarMensagem('Erro ao incluir ou alterar a cargo', 'error');
+        mostrarMensagem('Erro ao incluir ou alterar o cargo', 'error');
     }
 
     mostrarBotoes(true, false, false, false, false, false);// mostrarBotoes(btBuscar, btIncluir, btAlterar, btExcluir, btSalvar, btCancelar)
@@ -230,7 +230,7 @@ function cancelarOperacao() {
 // Função para carregar lista de cargos
 async function carregarCargos() {
     try {
-        const response = await fetch(`${API_BASE_URL}/cargos`);
+        const response = await fetch(`${API_BASE_URL}/cargo`);
     //    debugger
         if (response.ok) {
             const cargos = await response.json();
@@ -252,11 +252,11 @@ function renderizarTabelaCargos(cargos) {
         const row = document.createElement('tr');
         row.innerHTML = `
                     <td>
-                        <button class="btn-id" onclick="selecionarCargo(${cargo.id_cargo})">
-                            ${cargo.id_cargo}
+                        <button class="btn-id" onclick="selecionarCargo(${cargo.idcargo})">
+                            ${cargo.idcargo}
                         </button>
                     </td>
-                    <td>${cargo.nome_cargo}</td>
+                    <td>${cargo.nomecargo}</td>
                                  
                 `;
         cargosTableBody.appendChild(row);

@@ -5,8 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CRUD - Pessoa</title>
-    <link rel="stylesheet" href="/pessoa/pessoa.css">
-    <!-- NOVO: Referência ao Font Awesome para o ícone de olho -->
+    <link rel="stylesheet" href="frontend/pessoas/pessoa.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
 </head>
 
@@ -48,7 +47,6 @@
                         <input type="email" id="email_pessoa" name="email_pessoa" required>
                     </div>
 
-                    <!-- NOVO: Campo de Senha com o ícone de visualização -->
                     <div class="form-group">
                         <label for="senha_pessoa">Senha:</label>
                         <div class="password-container">
@@ -56,6 +54,7 @@
                             <i class="fas fa-eye toggle-password" id="toggleSenha"></i>
                         </div>
                     </div>
+                    
                     <div class="form-group">
                         <label for="cpf_pessoa">CPF:</label>
                         <input type="text" id="cpf_pessoa" name="cpf_pessoa" required maxlength="11" placeholder="Apenas números">
@@ -122,7 +121,7 @@
 
     <div id="messageContainer" class="message-container"></div>
 
-    <script src="/pessoa/pessoa.js" defer></script>
+    <script src="pessoa.js" defer></script>
 
 </body>
 

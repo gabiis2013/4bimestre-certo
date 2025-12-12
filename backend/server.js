@@ -119,9 +119,6 @@ app.use('/menu', menuRoutes);
 const cargoRoutes = require('./routes/cargoRoutes');
 app.use('/cargos', cargoRoutes);
 
-const categoriaRoutes = require('./routes/categoriaRoutes');
-app.use('/categorias', categoriaRoutes);
-
 const pessoaRoutes = require('./routes/pessoaRoutes');
 app.use('/pessoas', pessoaRoutes);
 
@@ -134,11 +131,8 @@ app.use('/funcionarios', funcionarioRoutes);
 const clienteRoutes = require('./routes/clienteRoutes');
 app.use('/clientes', clienteRoutes);
 
-const relatorioRoutes = require('./routes/relatorioRoutes');
-app.use('/api/relatorios', relatorioRoutes);
-
-const cardapioRoutes = require('./routes/cardapioRoutes');
-app.use('/cardapio', cardapioRoutes);
+//const relatorioRoutes = require('./routes/relatorioRoutes');
+//app.use('/api/relatorios', relatorioRoutes);
 
 const finalizacaoRoutes = require('./routes/finalizacaoRoutes');
 app.use('/finalizacao', finalizacaoRoutes);
@@ -152,11 +146,9 @@ app.use('/pedidoproduto', pedidoprodutoRoutes);
 const pagamentoRoutes = require('./routes/pagamentoRoutes');
 app.use('/pagamento', pagamentoRoutes);
 
-const forma_pagamentoRoutes = require('./routes/forma_pagamentoRoutes');
-app.use('/forma_pagamentos', forma_pagamentoRoutes);
+const formadepagamentoRoutes = require('./routes/formadepagamentoRoutes');
+app.use('/formadepagamento', formadepagamentoRoutes);
 
-const pagamento_has_formapagamentoRoutes = require('./routes/pagamento_has_formapagamentoRoutes');
-app.use('/pagamento_has_formapagamentos', pagamento_has_formapagamentoRoutes);
 
 // ============================================
 // ROTAS PADRÃO

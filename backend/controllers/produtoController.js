@@ -7,26 +7,21 @@ exports.abrirCrudProduto = (req, res) => {
   res.sendFile(path.join(__dirname, "../../frontend/produto/produto.html"));
 };
 
-// MODIFICADO: Agora retorna o nome da categoria junto com os dados do produto
+// LISTAR PRODUTOS
 exports.listarProdutos = async (req, res) => {
   try {
     let result;
     if (global.useMockData) {
       result = await global.mockDatabase.listarProdutos();
     } else {
-      // LEFT JOIN com a tabela categoria para obter o nome da categoria (inclui produtos sem categoria)
       result = await query(`
         SELECT 
-          p.id_produto,
-          p.nome_produto,
-          p.preco,
-          p.quantidade_estoque,
-          p.id_categoria,
-          p.imagem_produto,
-          COALESCE(c.nome_categoria, 'Sem categoria') as nome_categoria
-        FROM produto p
-        LEFT JOIN categoria c ON p.id_categoria = c.id_categoria
-        ORDER BY p.id_produto
+          idproduto,
+          nomeproduto,
+          precounitario,
+          quantidadeemestoque
+        FROM produto
+        ORDER BY idproduto
       `);
     }
     
@@ -37,102 +32,79 @@ exports.listarProdutos = async (req, res) => {
   }
 };
 
-// ============================================
-// CRIAR PRODUTO - VERSÃO COM ID.PNG
-// ============================================
+// CRIAR PRODUTO (COM IMAGEM)
 exports.criarProduto = async (req, res) => {
   console.log("REQ.BODY:", req.body);
   console.log("REQ.FILE:", req.file);
   
   try {
-    const { nome_produto, preco, quantidade_estoque, id_categoria } = req.body;
+    const { nomeproduto, precounitario, quantidadeemestoque } = req.body;
 
     // Validação básica
-    if (!nome_produto) {
+    if (!nomeproduto) {
       return res.status(400).json({
         error: "Nome do produto é obrigatório",
       });
     }
 
-    if (isNaN(preco) || isNaN(quantidade_estoque)) {
-      return res.status(400).json({ error: "Preço e quantidade_estoque devem ser números válidos" });
+    if (isNaN(precounitario) || isNaN(quantidadeemestoque)) {
+      return res.status(400).json({ 
+        error: "Preço e quantidade em estoque devem ser números válidos" 
+      });
     }
 
-    // Validação para id_categoria
-    if (isNaN(id_categoria) || id_categoria === null || id_categoria === undefined) {
-      return res.status(400).json({ error: "ID da categoria é obrigatório e deve ser um número válido" });
-    }
+    console.log('💾 Inserindo produto no banco...');
+    const result = await query(
+      "INSERT INTO produto (nomeproduto, quantidadeemestoque, precounitario) VALUES ($1, $2, $3) RETURNING *",
+      [nomeproduto, parseInt(quantidadeemestoque), parseFloat(precounitario)]
+    );
 
-    // ============================================
-    // BUSCAR PRÓXIMO ID DISPONÍVEL
-    // ============================================
-    console.log('🔢 Buscando próximo ID disponível...');
-    const maxIdResult = await query('SELECT MAX(id_produto) as max_id FROM produto');
-    const maxId = maxIdResult.rows[0].max_id || 0;
-    const proximoId = maxId + 1;
-    
-    console.log(`   Último ID no banco: ${maxId}`);
-    console.log(`   Próximo ID será: ${proximoId}`);
+    const produtoInserido = result.rows[0];
+    const idProduto = produtoInserido.idproduto;
 
-    let imagemProduto = null;
-
-    // ============================================
-    // PROCESSAR IMAGEM COM NOME: ID.PNG
-    // ============================================
+    // PROCESSAR IMAGEM SE ENVIADA
     if (req.file) {
-      console.log('📸 Processando imagem...');
+      console.log('🖼️ Processando imagem...');
       
-      // Nome do arquivo: ID.png
-      const novoNomeArquivo = `${proximoId}.png`;
+      const extensao = path.extname(req.file.originalname);
+      const novoNomeArquivo = `${idProduto}${extensao}`;
       const caminhoAntigo = req.file.path;
       const caminhoNovo = path.join(__dirname, '../uploads/images', novoNomeArquivo);
       
       console.log(`   Renomeando: ${path.basename(caminhoAntigo)} → ${novoNomeArquivo}`);
       
-      // Verificar se já existe arquivo com esse nome e remover
-      if (fs.existsSync(caminhoNovo)) {
-        console.log(`   ⚠️ Arquivo ${novoNomeArquivo} já existe, removendo...`);
-        fs.unlinkSync(caminhoNovo);
+      // Criar diretório se não existir
+      const dirImages = path.join(__dirname, '../uploads/images');
+      if (!fs.existsSync(dirImages)) {
+        fs.mkdirSync(dirImages, { recursive: true });
       }
+      
+      // Verificar se já existe arquivo com esse ID e remover
+      const arquivosExistentes = fs.readdirSync(dirImages);
+      arquivosExistentes.forEach(arquivo => {
+        if (arquivo.startsWith(`${idProduto}.`)) {
+          const caminhoExistente = path.join(dirImages, arquivo);
+          console.log(`   🗑️ Removendo imagem antiga: ${arquivo}`);
+          fs.unlinkSync(caminhoExistente);
+        }
+      });
       
       // Renomear e mover o arquivo
       fs.renameSync(caminhoAntigo, caminhoNovo);
-      imagemProduto = `/uploads/images/${novoNomeArquivo}`;
-      
-      console.log(`   ✅ Imagem salva: ${imagemProduto}`);
+      console.log(`   ✅ Imagem salva: ${novoNomeArquivo}`);
     }
 
-    // ============================================
-    // INSERIR PRODUTO COM ID EXPLÍCITO
-    // ============================================
-    console.log('💾 Inserindo produto no banco...');
-    const result = await query(
-      "INSERT INTO produto (id_produto, nome_produto, preco, quantidade_estoque, id_categoria, imagem_produto) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *",
-      [proximoId, nome_produto, preco, quantidade_estoque, id_categoria, imagemProduto]
-    );
-
     console.log('✅ Produto criado com sucesso!');
-    console.log(`   ID: ${proximoId}`);
-    console.log(`   Nome: ${nome_produto}`);
-    console.log(`   Imagem: ${imagemProduto || 'Sem imagem'}`);
+    console.log(`   ID: ${idProduto}`);
+    console.log(`   Nome: ${nomeproduto}`);
 
-    res.status(201).json(result.rows[0]);
+    res.status(201).json(produtoInserido);
   } catch (error) {
     console.error("❌ Erro ao criar produto:", error);
 
-    // Verifica se é erro de violação de constraint NOT NULL
     if (error.code === "23502") {
       return res.status(400).json({
         error: "Dados obrigatórios não fornecidos",
-      });
-    }
-
-    // Verifica se é erro de ID duplicado
-    if (error.code === '23505') {
-      return res.status(400).json({
-        error: 'ID duplicado',
-        message: 'Já existe um produto com este ID. Tente novamente.',
-        detail: error.detail
       });
     }
 
@@ -140,6 +112,7 @@ exports.criarProduto = async (req, res) => {
   }
 };
 
+// OBTER PRODUTO POR ID
 exports.obterProduto = async (req, res) => {
   try {
     const id = parseInt(req.params.id);
@@ -149,44 +122,54 @@ exports.obterProduto = async (req, res) => {
     }
 
     const result = await query(
-      "SELECT * FROM produto WHERE id_produto = $1",
+      "SELECT * FROM produto WHERE idproduto = $1",
       [id]
     );
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ error: "Produto não encontrada" });
+      return res.status(404).json({ error: "Produto não encontrado" });
     }
 
-    res.json(result.rows[0]);
+    const produto = result.rows[0];
+    
+    // Verificar se existe imagem para este produto
+    const dirImages = path.join(__dirname, '../uploads/images');
+    if (fs.existsSync(dirImages)) {
+      const arquivos = fs.readdirSync(dirImages);
+      const imagemEncontrada = arquivos.find(arquivo => 
+        arquivo.startsWith(`${id}.`)
+      );
+      
+      if (imagemEncontrada) {
+        produto.imagem_path = `/uploads/images/${imagemEncontrada}`;
+      }
+    }
+
+    res.json(produto);
   } catch (error) {
     console.error("Erro ao obter produto:", error);
     res.status(500).json({ error: "Erro interno do servidor" });
   }
 };
 
-// ============================================
-// ATUALIZAR PRODUTO - VERSÃO COM ID.PNG
-// ============================================
+// ATUALIZAR PRODUTO (COM IMAGEM)
 exports.atualizarProduto = async (req, res) => {
   console.log("REQ.BODY:", req.body);
   console.log("REQ.FILE:", req.file);
   
   try {
     const id = parseInt(req.params.id);
-    const { nome_produto, preco, quantidade_estoque, id_categoria } = req.body;
+    const { nomeproduto, precounitario, quantidadeemestoque } = req.body;
 
-    if (isNaN(preco) || isNaN(quantidade_estoque)) {
-      return res.status(400).json({ error: "Preço e quantidade_estoque devem ser números válidos" });
-    }
-
-    // Validação para id_categoria
-    if (isNaN(id_categoria) || id_categoria === null || id_categoria === undefined) {
-      return res.status(400).json({ error: "ID da categoria é obrigatório e deve ser um número válido" });
+    if (isNaN(precounitario) || isNaN(quantidadeemestoque)) {
+      return res.status(400).json({ 
+        error: "Preço e quantidade em estoque devem ser números válidos" 
+      });
     }
 
     // Verifica se o produto existe
     const existingProductResult = await query(
-      "SELECT * FROM produto WHERE id_produto = $1",
+      "SELECT * FROM produto WHERE idproduto = $1",
       [id]
     );
 
@@ -194,63 +177,46 @@ exports.atualizarProduto = async (req, res) => {
       return res.status(404).json({ error: "Produto não encontrado" });
     }
 
-    // Constrói a query de atualização dinamicamente para campos não nulos
-    const currentProduct = existingProductResult.rows[0];
-    const updatedFields = {
-      nome_produto: nome_produto !== undefined ? nome_produto : currentProduct.nome_produto,
-      preco: preco !== undefined ? preco : currentProduct.preco,
-      quantidade_estoque: quantidade_estoque !== undefined ? quantidade_estoque : currentProduct.quantidade_estoque,
-      id_categoria: id_categoria !== undefined ? id_categoria : currentProduct.id_categoria,
-      imagem_produto: currentProduct.imagem_produto
-    };
+    // Atualiza o produto
+    const updateResult = await query(
+      `UPDATE produto 
+       SET nomeproduto = $1, precounitario = $2, quantidadeemestoque = $3 
+       WHERE idproduto = $4 RETURNING *`,
+      [nomeproduto, parseFloat(precounitario), parseInt(quantidadeemestoque), id]
+    );
 
-    // ============================================
-    // PROCESSAR NOVA IMAGEM COM NOME: ID.PNG
-    // ============================================
+    // PROCESSAR NOVA IMAGEM SE ENVIADA
     if (req.file) {
-      console.log('📸 Processando nova imagem...');
+      console.log('🖼️ Processando nova imagem...');
       
-      // Nome do arquivo: ID.png (usa o ID do produto)
-      const novoNomeArquivo = `${id}.png`;
+      const extensao = path.extname(req.file.originalname);
+      const novoNomeArquivo = `${id}${extensao}`;
       const caminhoAntigo = req.file.path;
       const caminhoNovo = path.join(__dirname, '../uploads/images', novoNomeArquivo);
       
       console.log(`   Renomeando: ${path.basename(caminhoAntigo)} → ${novoNomeArquivo}`);
       
-      // Remover imagem antiga se existir (com qualquer extensão)
-      if (currentProduct.imagem_produto) {
-        const caminhoImagemAntiga = path.join(__dirname, '..', currentProduct.imagem_produto);
-        if (fs.existsSync(caminhoImagemAntiga)) {
-          console.log(`   🗑️ Removendo imagem antiga: ${path.basename(caminhoImagemAntiga)}`);
-          fs.unlinkSync(caminhoImagemAntiga);
-        }
-      }
+      const dirImages = path.join(__dirname, '../uploads/images');
       
-      // Verificar se já existe arquivo com esse nome e remover
-      if (fs.existsSync(caminhoNovo)) {
-        console.log(`   ⚠️ Arquivo ${novoNomeArquivo} já existe, removendo...`);
-        fs.unlinkSync(caminhoNovo);
+      // Remover imagens antigas deste produto
+      if (fs.existsSync(dirImages)) {
+        const arquivos = fs.readdirSync(dirImages);
+        arquivos.forEach(arquivo => {
+          if (arquivo.startsWith(`${id}.`)) {
+            const caminhoExistente = path.join(dirImages, arquivo);
+            console.log(`   🗑️ Removendo imagem antiga: ${arquivo}`);
+            fs.unlinkSync(caminhoExistente);
+          }
+        });
       }
       
       // Renomear e mover o arquivo
       fs.renameSync(caminhoAntigo, caminhoNovo);
-      updatedFields.imagem_produto = `/uploads/images/${novoNomeArquivo}`;
-      
-      console.log(`   ✅ Nova imagem salva: ${updatedFields.imagem_produto}`);
+      console.log(`   ✅ Nova imagem salva: ${novoNomeArquivo}`);
     }
-
-    // Atualiza o produto
-    const updateResult = await query(
-      `UPDATE produto 
-       SET nome_produto = $1, preco = $2, quantidade_estoque = $3, id_categoria = $4, imagem_produto = $5 
-       WHERE id_produto = $6 RETURNING *`,
-      [updatedFields.nome_produto, updatedFields.preco, updatedFields.quantidade_estoque, 
-       updatedFields.id_categoria, updatedFields.imagem_produto, id]
-    );
 
     console.log('✅ Produto atualizado com sucesso!');
     console.log(`   ID: ${id}`);
-    console.log(`   Imagem: ${updatedFields.imagem_produto || 'Sem alteração'}`);
 
     res.json(updateResult.rows[0]);
   } catch (error) {
@@ -259,38 +225,42 @@ exports.atualizarProduto = async (req, res) => {
   }
 };
 
+// DELETAR PRODUTO (E SUA IMAGEM)
 exports.deletarProduto = async (req, res) => {
   try {
     const id = parseInt(req.params.id);
-    // Verifica se a produto existe
-    const existingPersonResult = await query(
-      "SELECT * FROM produto WHERE id_produto = $1",
+    
+    // Verifica se o produto existe
+    const existingProductResult = await query(
+      "SELECT * FROM produto WHERE idproduto = $1",
       [id]
     );
 
-    if (existingPersonResult.rows.length === 0) {
-      return res.status(404).json({ error: "Produto não encontrada" });
+    if (existingProductResult.rows.length === 0) {
+      return res.status(404).json({ error: "Produto não encontrado" });
     }
 
     // Remover imagem se existir
-    const produto = existingPersonResult.rows[0];
-    if (produto.imagem_produto) {
-      const caminhoImagem = path.join(__dirname, '..', produto.imagem_produto);
-      if (fs.existsSync(caminhoImagem)) {
-        console.log(`🗑️ Removendo imagem: ${path.basename(caminhoImagem)}`);
-        fs.unlinkSync(caminhoImagem);
-      }
+    const dirImages = path.join(__dirname, '../uploads/images');
+    if (fs.existsSync(dirImages)) {
+      const arquivos = fs.readdirSync(dirImages);
+      arquivos.forEach(arquivo => {
+        if (arquivo.startsWith(`${id}.`)) {
+          const caminhoImagem = path.join(dirImages, arquivo);
+          console.log(`🗑️ Removendo imagem: ${arquivo}`);
+          fs.unlinkSync(caminhoImagem);
+        }
+      });
     }
 
-    // Deleta a produto (as constraints CASCADE cuidarão das dependências)
-    await query("DELETE FROM produto WHERE id_produto = $1", [id]);
+    // Deleta o produto
+    await query("DELETE FROM produto WHERE idproduto = $1", [id]);
 
     console.log(`✅ Produto ${id} deletado com sucesso!`);
     res.status(204).send();
   } catch (error) {
     console.error("Erro ao deletar produto:", error);
 
-    // Verifica se é erro de violação de foreign key (dependências)
     if (error.code === "23503") {
       return res.status(400).json({
         error: "Não é possível deletar produto com dependências associadas",

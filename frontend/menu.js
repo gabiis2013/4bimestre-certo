@@ -16,7 +16,7 @@ function deletarSessao(nome) {
 }
 
 function deletarTodasSessoes() {
-    console.log('🍪 Deletando todas as sessões de autenticação...');
+    console.log('🪣 Deletando todas as sessões de autenticação...');
     sessionStorage.clear();
     console.log('✅ Todas as sessões deletadas!');
 }
@@ -112,7 +112,7 @@ function controlarMenus(isGerente, isLogado) {
     const menuRelatorios = document.getElementById('menuRelatorios');
     const menuMinhasCompras = document.getElementById('menuMinhasCompras');
     
-    console.log('🔐 Controlando menus - É gerente?', isGerente, '- Está logado?', isLogado);
+    console.log('🔍 Controlando menus - É gerente?', isGerente, '- Está logado?', isLogado);
     
     // Menus de Cadastros e Relatórios - só para gerente
     if (isGerente) {
@@ -136,17 +136,171 @@ function controlarMenus(isGerente, isLogado) {
 }
 
 // ========================================
+// BUSCAR E EXIBIR PRODUTOS
+// ========================================
+
+async function carregarProdutos() {
+    console.log('🛒 Carregando produtos...');
+    
+    const produtosContainer = document.getElementById('produtosContainer');
+    if (!produtosContainer) {
+        console.warn('⚠️ Container de produtos não encontrado');
+        return;
+    }
+    
+    // Mostrar loading
+    produtosContainer.innerHTML = `
+        <div class="loading-produtos">
+            <div class="spinner"></div>
+            <p>Carregando produtos deliciosos...</p>
+        </div>
+    `;
+    
+    try {
+        const response = await fetch(`${API_BASE_URL}/produtos/listar`, {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        if (!response.ok) {
+            throw new Error('Erro ao buscar produtos');
+        }
+        
+        const produtos = await response.json();
+        console.log('✅ Produtos carregados:', produtos);
+        
+        if (!produtos || produtos.length === 0) {
+            produtosContainer.innerHTML = `
+                <div class="sem-produtos">
+                    <div class="sem-produtos-icon">🍰</div>
+                    <h3>Nenhum produto disponível no momento</h3>
+                    <p>Em breve teremos novidades deliciosas para você!</p>
+                </div>
+            `;
+            return;
+        }
+        
+        // Renderizar produtos
+        renderizarProdutos(produtos);
+        
+    } catch (error) {
+        console.error('❌ Erro ao carregar produtos:', error);
+        produtosContainer.innerHTML = `
+            <div class="erro-produtos">
+                <div class="erro-produtos-icon">😔</div>
+                <h3>Ops! Algo deu errado</h3>
+                <p>Não foi possível carregar os produtos. Tente novamente mais tarde.</p>
+                <button onclick="carregarProdutos()" class="btn-recarregar">
+                    🔄 Tentar Novamente
+                </button>
+            </div>
+        `;
+    }
+}
+
+function renderizarProdutos(produtos) {
+    const produtosContainer = document.getElementById('produtosContainer');
+    
+    produtosContainer.innerHTML = `
+        <div class="produtos-header">
+            <h2>🍰 Nossos Produtos</h2>
+            <p>Feitos com carinho e ingredientes selecionados</p>
+        </div>
+        <div class="produtos-grid">
+            ${produtos.map(produto => criarCardProduto(produto)).join('')}
+        </div>
+    `;
+}
+
+function criarCardProduto(produto) {
+    const emEstoque = produto.quantidadeemestoque > 0;
+    const precoFormatado = Number(produto.precounitario).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+    });
+    
+    return `
+        <div class="produto-card ${!emEstoque ? 'esgotado' : ''}" data-produto-id="${produto.idproduto}">
+            <div class="produto-badge ${emEstoque ? 'disponivel' : 'indisponivel'}">
+                ${emEstoque ? '✅ Disponível' : '❌ Esgotado'}
+            </div>
+            <div class="produto-imagem">
+                <div class="produto-icon">${obterIconeProduto(produto.nomeproduto)}</div>
+            </div>
+            <div class="produto-info">
+                <h3 class="produto-nome">${produto.nomeproduto}</h3>
+                <div class="produto-estoque">
+                    <span class="estoque-label">Em estoque:</span>
+                    <span class="estoque-valor">${produto.quantidadeemestoque} un.</span>
+                </div>
+                <div class="produto-preco">${precoFormatado}</div>
+                ${emEstoque ? `
+                    <button class="btn-comprar" onclick="adicionarAoCarrinho(${produto.idproduto}, '${produto.nomeproduto}', ${produto.precounitario})">
+                        🛒 Adicionar ao Carrinho
+                    </button>
+                ` : `
+                    <button class="btn-comprar disabled" disabled>
+                        Indisponível
+                    </button>
+                `}
+            </div>
+        </div>
+    `;
+}
+
+function obterIconeProduto(nomeProduto) {
+    const nome = nomeProduto.toLowerCase();
+    
+    if (nome.includes('bolo') || nome.includes('cake')) return '🎂';
+    if (nome.includes('pão') || nome.includes('pao')) return '🍞';
+    if (nome.includes('torta')) return '🥧';
+    if (nome.includes('cookie') || nome.includes('biscoito')) return '🍪';
+    if (nome.includes('croissant')) return '🥐';
+    if (nome.includes('donut') || nome.includes('rosquinha')) return '🍩';
+    if (nome.includes('cupcake')) return '🧁';
+    if (nome.includes('pizza')) return '🍕';
+    if (nome.includes('hamburguer') || nome.includes('burger')) return '🍔';
+    if (nome.includes('café') || nome.includes('coffee')) return '☕';
+    
+    return '🍰'; // Ícone padrão
+}
+
+function adicionarAoCarrinho(idProduto, nomeProduto, preco) {
+    const userId = lerSessao('userId');
+    
+    if (!userId) {
+        mostrarModalSucesso(
+            'Login Necessário',
+            'Faça login para adicionar produtos ao carrinho!'
+        );
+        setTimeout(() => {
+            window.location.href = './auth/login.html';
+        }, 2000);
+        return;
+    }
+    
+    console.log('🛒 Adicionando ao carrinho:', { idProduto, nomeProduto, preco });
+    
+    // Aqui você pode implementar a lógica de carrinho
+    // Por enquanto, apenas mostra uma mensagem
+    mostrarModalSucesso(
+        'Produto Adicionado!',
+        `${nomeProduto} foi adicionado ao seu carrinho!`
+    );
+}
+
+// ========================================
 // ATUALIZAR INTERFACE DO USUÁRIO
 // ========================================
+
 function atualizarInterfaceUsuario(userData = null) {
     console.log('🔄 Atualizando interface do usuário:', userData);
     
     const btnLogin = document.getElementById('btnLogin');
     const userInfo = document.getElementById('userInfo');
     const userName = document.getElementById('userName');
-    const welcomeTitle = document.getElementById('welcomeTitle');
-    const welcomeMessage = document.getElementById('welcomeMessage');
-    const loginPrompt = document.getElementById('loginPrompt');
     
     if (!btnLogin || !userInfo || !userName) {
         console.warn('⚠️ Elementos de UI não encontrados');
@@ -156,11 +310,10 @@ function atualizarInterfaceUsuario(userData = null) {
     if (userData && userData.nome) {
         // Usuário está logado
         console.log('👤 Usuário logado:', userData.nome);
-        console.log('🔰 É gerente?', userData.isGerente);
+        console.log('👑 É gerente?', userData.isGerente);
         
         btnLogin.classList.add('hidden');
         userInfo.classList.remove('hidden');
-        if (loginPrompt) loginPrompt.style.display = 'none';
         
         userName.innerHTML = '';
         
@@ -190,15 +343,6 @@ function atualizarInterfaceUsuario(userData = null) {
         userInfo.title = 'Clique para fazer logout';
         userInfo.onclick = logout;
         
-        if (userData.isGerente) {
-            if (welcomeTitle) welcomeTitle.textContent = `Bem-vindo gerente, ${userData.nome}! 🍞`;
-            if (welcomeMessage) welcomeMessage.textContent = 'Você tem acesso total ao sistema. Use o menu acima para gerenciar cadastros e visualizar relatórios.';
-        } else {
-            if (welcomeTitle) welcomeTitle.textContent = `Seja bem-vindo, ${userData.nome}! 🍞`;
-            if (welcomeMessage) welcomeMessage.textContent = 'Explore nosso cardápio e faça seus pedidos. Acesse "Minhas Compras" para ver seu histórico.';
-        }
-        
-        // Controlar menus - passa isGerente e isLogado=true
         controlarMenus(userData.isGerente, true);
         
     } else {
@@ -207,13 +351,8 @@ function atualizarInterfaceUsuario(userData = null) {
         
         btnLogin.classList.remove('hidden');
         userInfo.classList.add('hidden');
-        if (loginPrompt) loginPrompt.style.display = 'block';
         if (userName) userName.innerHTML = '';
         
-        if (welcomeTitle) welcomeTitle.textContent = 'Tradição e Sabor';
-        if (welcomeMessage) welcomeMessage.textContent = 'Feito com carinho, assado com amor. Experimente o melhor da confeitaria artesanal.';
-        
-        // Ocultar todos os menus restritos
         controlarMenus(false, false);
     }
 }
@@ -224,7 +363,7 @@ function atualizarInterfaceUsuario(userData = null) {
 
 function verificarSeUsuarioEstaLogado() {
     console.log('🔍 Verificando autenticação no sessionStorage...');
-    console.log('══════════════════════════════════════');
+    console.log('╔═══════════════════════════════════════╗');
     
     try {
         const userId = lerSessao('userId');
@@ -244,7 +383,7 @@ function verificarSeUsuarioEstaLogado() {
         
         if (!userId || !userName) {
             console.log('❌ Usuário não autenticado (sessão vazia)');
-            console.log('══════════════════════════════════════');
+            console.log('╚═══════════════════════════════════════╝');
             atualizarInterfaceUsuario(null);
             return null;
         }
@@ -267,7 +406,7 @@ function verificarSeUsuarioEstaLogado() {
         console.log('   - Tipo:', userData.tipo);
         console.log('   - Cargo:', userData.cargo || '(não especificado)');
         console.log(`   - É gerente? ${userData.isGerente ? '✅ Sim' : '❌ Não'}`);
-        console.log('══════════════════════════════════════');
+        console.log('╚═══════════════════════════════════════╝');
         
         atualizarInterfaceUsuario(userData);
         
@@ -275,7 +414,7 @@ function verificarSeUsuarioEstaLogado() {
         
     } catch (error) {
         console.error('❌ Erro ao verificar autenticação:', error);
-        console.log('══════════════════════════════════════');
+        console.log('╚═══════════════════════════════════════╝');
         deletarTodasSessoes();
         atualizarInterfaceUsuario(null);
         return null;
@@ -349,6 +488,7 @@ function inicializarMenu() {
     console.log('🚀 Menu carregado, inicializando...');
     
     verificarSeUsuarioEstaLogado();
+    carregarProdutos();
     
     const btnLogin = document.getElementById('btnLogin');
     if (btnLogin) {
@@ -390,3 +530,5 @@ window.redirecionarLogin = redirecionarLogin;
 window.verificarSeUsuarioEstaLogado = verificarSeUsuarioEstaLogado;
 window.fecharModalConfirmacao = fecharModalConfirmacao;
 window.confirmarModalConfirmacao = confirmarModalConfirmacao;
+window.carregarProdutos = carregarProdutos;
+window.adicionarAoCarrinho = adicionarAoCarrinho;

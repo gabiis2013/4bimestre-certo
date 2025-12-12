@@ -27,17 +27,13 @@
 <li class="nav__submenu-item"><a href="http://localhost:3001/pessoas/abrirCrudPessoa">Pessoa</a></li>
 <li class="nav__submenu-item"><a href="http://localhost:3001/cargos/abrirCrudCargo">Cargo</a></li>
 <li class="nav__submenu-item"><a href="http://localhost:3001/produtos/abrirCrudProduto">Produto</a></li>
-<li class="nav__submenu-item"><a href="http://localhost:3001/categorias/abrirCrudCategoria">Categoria</a></li>
 <li class="nav__submenu-item"><a href="http://localhost:3001/pedido/abrirCrudPedido">Pedido</a></li>
 <li class="nav__submenu-item"><a href="http://localhost:3001/pagamento/abrirCrudPagamento">Pagamento</a></li>
 <li class="nav__submenu-item"><a href="http://localhost:3001/forma_pagamentos/abrirCrudForma_pagamento">Formas de Pagamento</a></li>
-<li class="nav__submenu-item"><a href="http://localhost:3001/pagamento_has_formapagamentos/abrirCrudpagamento_has_formapagamento">Pagamento e Formas de Pagamento</a></li>
 </ul>
 </li>
-<li class="nav__menu-item"><a href="http://localhost:3001/cardapio/abrirCardapio">Cardápio</a></li>
-<!-- NOVO: Menu Minhas Compras - só aparece logado -->
 <li class="nav__menu-item" id="menuMinhasCompras" style="display: none;">
-<a href="./compras/compras.html">🛍️ Minhas Compras</a>
+<a href="./compras/compras.html">🛒 Minhas Compras</a>
 </li>
 <li class="nav__menu-item"><a href="./blog/blog.html">Blog</a></li>
 <li class="nav__menu-item"><a href="./contato/contato.html">Contact</a></li>
@@ -53,11 +49,11 @@
 </nav>
 </header>
 <main>
-<section>
-<h2 id="welcomeTitle">Tradição e Sabor</h2>
-<p id="welcomeMessage">Feito com carinho, assado com amor. Experimente o melhor da confeitaria artesanal.</p>
-<div id="loginPrompt">
-<p><strong>🍞 Acesse sua conta para fazer pedidos e conferir nossas novidades diárias</strong></p>
+<!-- Container de Produtos -->
+<section id="produtosContainer" class="produtos-section">
+<div class="loading-produtos">
+<div class="spinner"></div>
+<p>Carregando produtos deliciosos...</p>
 </div>
 </section>
 </main>

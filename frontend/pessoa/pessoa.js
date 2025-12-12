@@ -98,7 +98,6 @@ function bloquearCampos(bloquearPrimeiro) {
         }
     });
     
-    // Garantir que os checkboxes sempre fiquem habilitados durante alteração
     if (bloquearPrimeiro && operacao === 'alterar') {
         checkboxFuncionario.disabled = false;
         checkboxCliente.disabled = false;
@@ -137,8 +136,8 @@ async function carregarCargos() {
 
         cargos.forEach(cargo => {
             const option = document.createElement('option');
-            option.value = cargo.id_cargo;
-            option.textContent = cargo.nome_cargo;
+            option.value = cargo.idcargo;
+            option.textContent = cargo.nomecargo;
             cargoSelect.appendChild(option);
         });
     } catch (error) {
@@ -262,7 +261,6 @@ async function excluirAssociacoes(cpf) {
         erros: []
     };
 
-    // Tentar excluir funcionário
     try {
         const funcResponse = await fetch(`${API_BASE_URL}/funcionarios/${cpf}`, {
             method: 'DELETE'
@@ -283,7 +281,6 @@ async function excluirAssociacoes(cpf) {
         resultados.erros.push(`Funcionário: ${error.message}`);
     }
 
-    // Tentar excluir cliente
     try {
         const clienteResponse = await fetch(`${API_BASE_URL}/clientes/${cpf}`, {
             method: 'DELETE'
@@ -311,7 +308,6 @@ async function excluirAssociacoes(cpf) {
 async function salvarOperacao() {
     try {
         if (operacao === 'excluir') {
-            // FLUXO DE EXCLUSÃO
             if (!currentPersonCpf) {
                 mostrarMensagem('Nenhuma pessoa selecionada para exclusão!', 'error');
                 return;
@@ -319,7 +315,6 @@ async function salvarOperacao() {
 
             console.log(`Iniciando exclusão da pessoa com CPF: ${currentPersonCpf}`);
 
-            // Excluir as associações
             const resultadosAssociacoes = await excluirAssociacoes(currentPersonCpf);
             
             if (resultadosAssociacoes.erros.length > 0) {
@@ -327,7 +322,6 @@ async function salvarOperacao() {
                 mostrarMensagem(`Avisos: ${resultadosAssociacoes.erros.join('; ')}`, 'warning');
             }
 
-            // Excluir a pessoa
             const responsePessoa = await fetch(`${API_BASE_URL}/pessoas/${currentPersonCpf}`, {
                 method: 'DELETE'
             });
@@ -346,7 +340,6 @@ async function salvarOperacao() {
             }
         }
 
-        // FLUXO NORMAL PARA INCLUIR E ALTERAR
         const formData = new FormData(form);
         const pessoaData = {
             nome_pessoa: formData.get('nome_pessoa'),
@@ -389,7 +382,6 @@ async function salvarOperacao() {
         }
 
         if (responsePessoa.ok) {
-            // Gerenciar funcionário
             const isFuncionarioChecked = checkboxFuncionario.checked;
             const funcionarioExists = await verificarExistencia(`${API_BASE_URL}/funcionarios/pessoa/${pessoaData.cpf}`);
 
@@ -402,7 +394,6 @@ async function salvarOperacao() {
                 
                 try {
                     if (funcionarioExists) {
-                        // Atualizar funcionário existente
                         const funcResponse = await fetch(`${API_BASE_URL}/funcionarios/${pessoaData.cpf}`, {
                             method: 'PUT',
                             headers: { 'Content-Type': 'application/json' },
@@ -414,7 +405,6 @@ async function salvarOperacao() {
                             console.error('Erro ao atualizar funcionário:', error);
                         }
                     } else {
-                        // Criar novo funcionário
                         const funcResponse = await fetch(`${API_BASE_URL}/funcionarios`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -430,7 +420,6 @@ async function salvarOperacao() {
                     console.error('Erro ao gerenciar funcionário:', error);
                 }
             } else if (!isFuncionarioChecked && funcionarioExists) {
-                // Remover funcionário se desmarcado
                 try {
                     await fetch(`${API_BASE_URL}/funcionarios/${pessoaData.cpf}`, {
                         method: 'DELETE'
@@ -440,12 +429,10 @@ async function salvarOperacao() {
                 }
             }
 
-            // Gerenciar cliente
             const isClienteChecked = checkboxCliente.checked;
             const clienteExists = await verificarExistencia(`${API_BASE_URL}/clientes/pessoa/${pessoaData.cpf}`);
 
             if (isClienteChecked && !clienteExists) {
-                // Criar novo cliente
                 const clienteData = {
                     cpf: pessoaData.cpf
                 };
@@ -465,7 +452,6 @@ async function salvarOperacao() {
                     console.error('Erro ao criar cliente:', error);
                 }
             } else if (!isClienteChecked && clienteExists) {
-                // Remover cliente se desmarcado
                 try {
                     await fetch(`${API_BASE_URL}/clientes/${pessoaData.cpf}`, {
                         method: 'DELETE'
@@ -526,7 +512,7 @@ async function renderizarTabelaPessoas(pessoas) {
         
         let funcionarioInfo = { ehFuncionario: false, cargo: '-', salario: '-' };
         try {
-            const funcionarioResponse = await fetch(`${API_BASE_URL}/funcionarios/pessoa/${pessoa.cpf}`);
+            const funcionarioResponse = await fetch(`${API_BASE_URL}/funcionarios/pessoa/${pessoa.cpfpessoa}`);
             if (funcionarioResponse.ok) {
                 const funcionario = await funcionarioResponse.json();
                 funcionarioInfo = {
@@ -541,7 +527,7 @@ async function renderizarTabelaPessoas(pessoas) {
 
         let ehCliente = false;
         try {
-            const clienteResponse = await fetch(`${API_BASE_URL}/clientes/pessoa/${pessoa.cpf}`);
+            const clienteResponse = await fetch(`${API_BASE_URL}/clientes/pessoa/${pessoa.cpfpessoa}`);
             ehCliente = clienteResponse.ok;
         } catch (error) {
             console.error('Erro ao verificar cliente:', error);
@@ -549,12 +535,12 @@ async function renderizarTabelaPessoas(pessoas) {
 
         row.innerHTML = `
             <td>
-                <button class="btn-id" onclick="selecionarPessoa('${pessoa.cpf}')">
-                    ${pessoa.cpf}
+                <button class="btn-id" onclick="selecionarPessoa('${pessoa.cpfpessoa}')">
+                    ${pessoa.cpfpessoa}
                 </button>
             </td>
-            <td>${pessoa.nome_pessoa}</td>
-            <td>${pessoa.email_pessoa}</td>
+            <td>${pessoa.nomepessoa}</td>
+            <td>${pessoa.emailpessoa}</td>
             <td>${funcionarioInfo.ehFuncionario ? '✅ Sim' : '❌ Não'}</td>
             <td>${ehCliente ? '✅ Sim' : '❌ Não'}</td>
             <td>${funcionarioInfo.cargo}</td>

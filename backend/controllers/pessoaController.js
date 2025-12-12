@@ -1,11 +1,7 @@
-//import { query } from '../database.js';
 const { query } = require('../database');
-// Funções do controller
-
 const path = require('path');
 
 exports.abrirCrudPessoa = (req, res) => {
-//  console.log('pessoaController - Rota /abrirCrudPessoa - abrir o crudPessoa');
   res.sendFile(path.join(__dirname, '../../frontend/pessoa/pessoa.html'));
 }
 
@@ -15,7 +11,7 @@ exports.listarPessoas = async (req, res) => {
     if (global.useMockData) {
       result = await global.mockDatabase.listarPessoas();
     } else {
-      result = await query("SELECT * FROM pessoa ORDER BY cpf");
+      result = await query("SELECT * FROM Pessoa ORDER BY cpfPessoa");
     }
     res.json(result.rows);
   } catch (error) {
@@ -28,14 +24,12 @@ exports.criarPessoa = async (req, res) => {
   try {
     const { cpf, nome_pessoa, email_pessoa, senha_pessoa } = req.body;
 
-    // Validação básica
     if (!nome_pessoa || !email_pessoa || !senha_pessoa || !cpf) {
       return res.status(400).json({
         error: 'Nome, email, senha e CPF são obrigatórios'
       });
     }
 
-    // Validação de email básica
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(email_pessoa)) {
       return res.status(400).json({
@@ -45,7 +39,6 @@ exports.criarPessoa = async (req, res) => {
 
     let result;
     if (global.useMockData) {
-      // Verificar se email já existe
       const emailExiste = await global.mockDatabase.verificarEmailExiste(email_pessoa);
       if (emailExiste.rows.length > 0) {
         return res.status(400).json({
@@ -54,36 +47,34 @@ exports.criarPessoa = async (req, res) => {
       }
       
       result = await global.mockDatabase.criarPessoa({
-        id_pessoa, cpf_pessoa, nome_pessoa, email_pessoa, senha_pessoa
+        cpf, nome_pessoa, email_pessoa, senha_pessoa
       });
     } else {
-      let queryText, queryParams;
+      // Adicionar dataNascimentoPessoa com valor padrão se não fornecido
+      const dataNascimento = req.body.data_nascimento || '2000-01-01';
       
-      queryText = 'INSERT INTO pessoa (cpf, nome_pessoa, email_pessoa, senha_pessoa) VALUES ($1, $2, $3, $4) RETURNING *';
-      queryParams = [cpf, nome_pessoa, email_pessoa, senha_pessoa];
-
-      result = await query(queryText, queryParams);
+      result = await query(
+        'INSERT INTO Pessoa (cpfPessoa, nomePessoa, dataNascimentoPessoa, emailPessoa, senhaPessoa) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+        [cpf, nome_pessoa, dataNascimento, email_pessoa, senha_pessoa]
+      );
     }
 
     res.status(201).json(result.rows[0]);
   } catch (error) {
     console.error('Erro ao criar pessoa:', error);
 
-    // Verifica se é erro de email duplicado (constraint unique violation)
-    if (error.code === '23505' && error.constraint === 'pessoa_email_pessoa_key') {
+    if (error.code === '23505' && error.constraint === 'pessoa_emailpessoa_key') {
       return res.status(400).json({
         error: 'Email já está em uso'
       });
     }
 
-    // Verifica se é erro de CPF duplicado
-    if (error.code === '23505' && error.constraint === 'pessoa_cpf_pessoa_key') {
+    if (error.code === '23505' && error.constraint === 'pessoa_pkey') {
       return res.status(400).json({
         error: 'CPF já está em uso'
       });
     }
 
-    // Verifica se é erro de violação de constraint NOT NULL
     if (error.code === '23502') {
       return res.status(400).json({
         error: 'Dados obrigatórios não fornecidos'
@@ -96,7 +87,7 @@ exports.criarPessoa = async (req, res) => {
 
 exports.obterPessoa = async (req, res) => {
   try {
-    const cpf = req.params.id; // Usando id do parâmetro da rota
+    const cpf = req.params.id;
 
     if (!cpf) {
       return res.status(400).json({ error: 'CPF é obrigatório' });
@@ -107,7 +98,7 @@ exports.obterPessoa = async (req, res) => {
       result = await global.mockDatabase.obterPessoa(cpf);
     } else {
       result = await query(
-        'SELECT * FROM pessoa WHERE cpf = $1',
+        'SELECT cpfPessoa as cpf, nomePessoa as nome_pessoa, emailPessoa as email_pessoa, senhaPessoa as senha_pessoa FROM Pessoa WHERE cpfPessoa = $1',
         [cpf]
       );
     }
@@ -125,10 +116,9 @@ exports.obterPessoa = async (req, res) => {
 
 exports.atualizarPessoa = async (req, res) => {
   try {
-    const cpf = req.params.id; // Usando id do parâmetro da rota
+    const cpf = req.params.id;
     const { nome_pessoa, email_pessoa, senha_pessoa } = req.body;
 
-    // Validação de email se fornecido
     if (email_pessoa) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email_pessoa)) {
@@ -137,9 +127,9 @@ exports.atualizarPessoa = async (req, res) => {
         });
       }
     }
-    // Verifica se a pessoa existe
+
     const existingPersonResult = await query(
-      'SELECT * FROM pessoa WHERE cpf = $1',
+      'SELECT * FROM Pessoa WHERE cpfPessoa = $1',
       [cpf]
     );
 
@@ -147,17 +137,15 @@ exports.atualizarPessoa = async (req, res) => {
       return res.status(404).json({ error: 'Pessoa não encontrada' });
     }
 
-    // Constrói a query de atualização dinamicamente para campos não nulos
     const currentPerson = existingPersonResult.rows[0];
     const updatedFields = {
-      nome_pessoa: nome_pessoa !== undefined ? nome_pessoa : currentPerson.nome_pessoa,
-      email_pessoa: email_pessoa !== undefined ? email_pessoa : currentPerson.email_pessoa,
-      senha_pessoa: senha_pessoa !== undefined ? senha_pessoa : currentPerson.senha_pessoa,
+      nome_pessoa: nome_pessoa !== undefined ? nome_pessoa : currentPerson.nomepessoa,
+      email_pessoa: email_pessoa !== undefined ? email_pessoa : currentPerson.emailpessoa,
+      senha_pessoa: senha_pessoa !== undefined ? senha_pessoa : currentPerson.senhapessoa,
     };
 
-    // Atualiza a pessoa
     const updateResult = await query(
-      'UPDATE pessoa SET nome_pessoa = $1, email_pessoa = $2, senha_pessoa = $3 WHERE cpf = $4 RETURNING *',
+      'UPDATE Pessoa SET nomePessoa = $1, emailPessoa = $2, senhaPessoa = $3 WHERE cpfPessoa = $4 RETURNING *',
       [updatedFields.nome_pessoa, updatedFields.email_pessoa, updatedFields.senha_pessoa, cpf]
     );
 
@@ -165,8 +153,7 @@ exports.atualizarPessoa = async (req, res) => {
   } catch (error) {
     console.error('Erro ao atualizar pessoa:', error);
 
-    // Verifica se é erro de email duplicado
-    if (error.code === '23505' && error.constraint === 'pessoa_email_pessoa_key') {
+    if (error.code === '23505' && error.constraint === 'pessoa_emailpessoa_key') {
       return res.status(400).json({
         error: 'Email já está em uso por outra pessoa'
       });
@@ -178,10 +165,10 @@ exports.atualizarPessoa = async (req, res) => {
 
 exports.deletarPessoa = async (req, res) => {
   try {
-    const cpf = req.params.id; // Usando id do parâmetro da rota
-    // Verifica se a pessoa existe
+    const cpf = req.params.id;
+    
     const existingPersonResult = await query(
-      'SELECT * FROM pessoa WHERE cpf = $1',
+      'SELECT * FROM Pessoa WHERE cpfPessoa = $1',
       [cpf]
     );
 
@@ -189,9 +176,8 @@ exports.deletarPessoa = async (req, res) => {
       return res.status(404).json({ error: 'Pessoa não encontrada' });
     }
 
-    // Deleta a pessoa (as constraints CASCADE cuidarão das dependências)
     await query(
-      'DELETE FROM pessoa WHERE cpf = $1',
+      'DELETE FROM Pessoa WHERE cpfPessoa = $1',
       [cpf]
     );
 
@@ -199,7 +185,6 @@ exports.deletarPessoa = async (req, res) => {
   } catch (error) {
     console.error('Erro ao deletar pessoa:', error);
 
-    // Verifica se é erro de violação de foreign key (dependências)
     if (error.code === '23503') {
       return res.status(400).json({
         error: 'Não é possível deletar pessoa com dependências associadas'
@@ -210,7 +195,6 @@ exports.deletarPessoa = async (req, res) => {
   }
 }
 
-// Função adicional para buscar pessoa por email
 exports.obterPessoaPorEmail = async (req, res) => {
   try {
     const { email } = req.params;
@@ -220,7 +204,7 @@ exports.obterPessoaPorEmail = async (req, res) => {
     }
 
     const result = await query(
-      'SELECT * FROM pessoa WHERE email_pessoa = $1',
+      'SELECT * FROM Pessoa WHERE emailPessoa = $1',
       [email]
     );
 
@@ -235,10 +219,9 @@ exports.obterPessoaPorEmail = async (req, res) => {
   }
 }
 
-// Função para atualizar apenas a senha
 exports.atualizarSenha = async (req, res) => {
   try {
-    const cpf = req.params.id; // Usando id do parâmetro da rota
+    const cpf = req.params.id;
     const { senha_atual, nova_senha } = req.body;
 
     if (!cpf) {
@@ -251,9 +234,8 @@ exports.atualizarSenha = async (req, res) => {
       });
     }
 
-    // Verifica se a pessoa existe e a senha atual está correta
     const personResult = await query(
-      'SELECT * FROM pessoa WHERE cpf = $1',
+      'SELECT * FROM Pessoa WHERE cpfPessoa = $1',
       [cpf]
     );
 
@@ -263,14 +245,12 @@ exports.atualizarSenha = async (req, res) => {
 
     const person = personResult.rows[0];
 
-    // Verificação básica da senha atual (em produção, use hash)
-    if (person.senha_pessoa !== senha_atual) {
+    if (person.senhapessoa !== senha_atual) {
       return res.status(400).json({ error: 'Senha atual incorreta' });
     }
 
-    // Atualiza apenas a senha
     const updateResult = await query(
-      'UPDATE pessoa SET senha_pessoa = $1 WHERE cpf = $2 RETURNING cpf, nome_pessoa, email_pessoa',
+      'UPDATE Pessoa SET senhaPessoa = $1 WHERE cpfPessoa = $2 RETURNING cpfPessoa, nomePessoa, emailPessoa',
       [nova_senha, cpf]
     );
 
@@ -279,4 +259,4 @@ exports.atualizarSenha = async (req, res) => {
     console.error('Erro ao atualizar senha:', error);
     res.status(500).json({ error: 'Erro interno do servidor' });
   }
-}
+};

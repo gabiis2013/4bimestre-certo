@@ -1,6 +1,6 @@
 const db = require('../database');
-// No início do arquivo authController.js, adicione esta linha:
 const { enviarEmailRecuperacao } = require('../config/emailConfig');
+
 // ======================================
 // REGISTRO DE NOVO USUÁRIO
 // ======================================
@@ -17,12 +17,16 @@ exports.registro = async (req, res) => {
     return res.status(400).json({ error: 'Nome, e-mail e senha são obrigatórios.' });
   }
 
-  if (!cpf || cpf.length !== 11) {
-    return res.status(400).json({ error: 'CPF deve ter 11 dígitos.' });
+  if (!cpf || cpf.length !== 11 || !/^\d{11}$/.test(cpf)) {
+    return res.status(400).json({ error: 'CPF deve ter exatamente 11 dígitos numéricos.' });
   }
 
-  if (password.length > 20) {
-    return res.status(400).json({ error: 'Senha deve ter no máximo 20 caracteres.' });
+  if (password.length < 6) {
+    return res.status(400).json({ error: 'Senha deve ter no mínimo 6 caracteres.' });
+  }
+
+  if (password.length > 255) {
+    return res.status(400).json({ error: 'Senha deve ter no máximo 255 caracteres.' });
   }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -33,39 +37,42 @@ exports.registro = async (req, res) => {
   try {
     // Verificar se CPF ou email já existem
     const checkUser = await db.query(
-      'SELECT cpf, email_pessoa FROM pessoa WHERE cpf = $1 OR email_pessoa = $2',
+      'SELECT cpfPessoa, emailPessoa FROM Pessoa WHERE cpfPessoa = $1 OR emailPessoa = $2',
       [cpf, email]
     );
 
     if (checkUser.rows.length > 0) {
-      if (checkUser.rows[0].cpf === cpf) {
+      if (checkUser.rows[0].cpfpessoa === cpf) {
         return res.status(400).json({ error: 'CPF já cadastrado.' });
       }
-      if (checkUser.rows[0].email_pessoa === email) {
+      if (checkUser.rows[0].emailpessoa === email) {
         return res.status(400).json({ error: 'E-mail já cadastrado.' });
       }
     }
 
-    // Inserir pessoa
+    // Data de nascimento padrão se não fornecida
+    const dataNascimento = birthdate || '2000-01-01';
+
+    // Inserir pessoa (senha em texto plano - ATENÇÃO: em produção use bcrypt!)
     const resultPessoa = await db.query(
-      `INSERT INTO pessoa (cpf, nome_pessoa, email_pessoa, senha_pessoa)
-       VALUES ($1, $2, $3, $4)
-       RETURNING cpf, nome_pessoa, email_pessoa`,
-      [cpf, name, email, password]
+      `INSERT INTO Pessoa (cpfPessoa, nomePessoa, dataNascimentoPessoa, emailPessoa, senhaPessoa)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING cpfPessoa, nomePessoa, emailPessoa`,
+      [cpf, name, dataNascimento, email, password]
     );
 
     const user = resultPessoa.rows[0];
 
-    // Inserir cliente
+    // Inserir cliente (com rendaCliente NULL)
     await db.query(
-      'INSERT INTO cliente (cpf) VALUES ($1)',
+      'INSERT INTO Cliente (PessoaCpfPessoa, rendaCliente) VALUES ($1, NULL)',
       [cpf]
     );
 
-    console.log('✅ Usuário registrado:', user.email_pessoa);
+    console.log('✅ Usuário registrado:', user.emailpessoa);
 
     // Criar cookie de sessão
-    res.cookie('usuarioLogado', user.nome_pessoa, {
+    res.cookie('usuarioLogado', user.nomepessoa, {
       sameSite: 'None',
       secure: true,
       httpOnly: true,
@@ -73,7 +80,7 @@ exports.registro = async (req, res) => {
       maxAge: 24 * 60 * 60 * 1000, // 1 dia
     });
 
-    res.cookie('usuarioCpf', user.cpf, {
+    res.cookie('usuarioCpf', user.cpfpessoa, {
       sameSite: 'None',
       secure: true,
       httpOnly: true,
@@ -84,9 +91,9 @@ exports.registro = async (req, res) => {
     res.json({
       message: 'Usuário registrado com sucesso.',
       user: {
-        cpf: user.cpf,
-        nome: user.nome_pessoa,
-        email: user.email_pessoa
+        cpf: user.cpfpessoa,
+        nome: user.nomepessoa,
+        email: user.emailpessoa
       },
       logged: true
     });
@@ -112,12 +119,12 @@ exports.login = async (req, res) => {
   try {
     // Buscar pessoa e verificar se é funcionário
     const resultPessoa = await db.query(
-      `SELECT p.cpf, p.nome_pessoa, p.email_pessoa, p.senha_pessoa,
-              f.cpf as is_funcionario, c.nome_cargo
-       FROM pessoa p
-       LEFT JOIN funcionario f ON p.cpf = f.cpf
-       LEFT JOIN cargo c ON f.id_cargo = c.id_cargo
-       WHERE p.email_pessoa = $1`,
+      `SELECT p.cpfPessoa, p.nomePessoa, p.emailPessoa, p.senhaPessoa,
+              f.PessoaCpfPessoa as is_funcionario, c.nomeCargo
+       FROM Pessoa p
+       LEFT JOIN Funcionario f ON p.cpfPessoa = f.PessoaCpfPessoa
+       LEFT JOIN Cargo c ON f.CargoIdCargo = c.idCargo
+       WHERE p.emailPessoa = $1`,
       [email_usuario]
     );
 
@@ -127,15 +134,15 @@ exports.login = async (req, res) => {
 
     const user = resultPessoa.rows[0];
 
-    // Verificar senha (texto plano - não recomendado em produção)
-    if (user.senha_pessoa !== senha_usuario) {
+    // Verificar senha (texto plano - ATENÇÃO: em produção use bcrypt!)
+    if (user.senhapessoa !== senha_usuario) {
       return res.status(401).json({ error: 'E-mail ou senha inválidos.' });
     }
 
-    console.log('✅ Login bem-sucedido:', user.email_pessoa);
+    console.log('✅ Login bem-sucedido:', user.emailpessoa);
 
     // Criar cookies
-    res.cookie('usuarioLogado', user.nome_pessoa, {
+    res.cookie('usuarioLogado', user.nomepessoa, {
       sameSite: 'None',
       secure: true,
       httpOnly: true,
@@ -143,7 +150,7 @@ exports.login = async (req, res) => {
       maxAge: 24 * 60 * 60 * 1000,
     });
 
-    res.cookie('usuarioCpf', user.cpf, {
+    res.cookie('usuarioCpf', user.cpfpessoa, {
       sameSite: 'None',
       secure: true,
       httpOnly: true,
@@ -154,11 +161,11 @@ exports.login = async (req, res) => {
     res.json({
       message: 'Login efetuado com sucesso.',
       user: {
-        cpf: user.cpf,
-        nome: user.nome_pessoa,
-        email: user.email_pessoa,
+        cpf: user.cpfpessoa,
+        nome: user.nomepessoa,
+        email: user.emailpessoa,
         is_funcionario: !!user.is_funcionario,
-        cargo: user.nome_cargo || null
+        cargo: user.nomecargo || null
       },
       logged: true
     });
@@ -185,12 +192,12 @@ exports.verificarLogin = async (req, res) => {
   try {
     // Verificar se o usuário ainda existe no banco
     const result = await db.query(
-      `SELECT p.cpf, p.nome_pessoa, p.email_pessoa,
-              f.cpf as is_funcionario, c.nome_cargo
-       FROM pessoa p
-       LEFT JOIN funcionario f ON p.cpf = f.cpf
-       LEFT JOIN cargo c ON f.id_cargo = c.id_cargo
-       WHERE p.cpf = $1`,
+      `SELECT p.cpfPessoa, p.nomePessoa, p.emailPessoa,
+              f.PessoaCpfPessoa as is_funcionario, c.nomeCargo
+       FROM Pessoa p
+       LEFT JOIN Funcionario f ON p.cpfPessoa = f.PessoaCpfPessoa
+       LEFT JOIN Cargo c ON f.CargoIdCargo = c.idCargo
+       WHERE p.cpfPessoa = $1`,
       [cpf]
     );
 
@@ -215,11 +222,11 @@ exports.verificarLogin = async (req, res) => {
 
     res.json({
       logged: true,
-      cpf: user.cpf,
-      nome: user.nome_pessoa,
-      email: user.email_pessoa,
+      cpf: user.cpfpessoa,
+      nome: user.nomepessoa,
+      email: user.emailpessoa,
       is_funcionario: !!user.is_funcionario,
-      cargo: user.nome_cargo || null
+      cargo: user.nomecargo || null
     });
 
   } catch (err) {
@@ -233,7 +240,7 @@ exports.verificarLogin = async (req, res) => {
 // ======================================
 exports.logout = (req, res) => {
   console.log('\n👋 [LOGOUT] Iniciando processo de logout...');
-  console.log('════════════════════════════════════════');
+  console.log('╔═══════════════════════════════════════╗');
   
   // Configurações comuns dos cookies
   const cookieOptions = {
@@ -262,7 +269,7 @@ exports.logout = (req, res) => {
   });
   
   console.log('✅ [LOGOUT] Todos os cookies removidos');
-  console.log('════════════════════════════════════════\n');
+  console.log('╚═══════════════════════════════════════╝\n');
 
   res.json({
     status: 'deslogado',
@@ -283,14 +290,14 @@ exports.verificarEmail = async (req, res) => {
 
   try {
     const result = await db.query(
-      'SELECT nome_pessoa FROM pessoa WHERE email_pessoa = $1',
+      'SELECT nomePessoa FROM Pessoa WHERE emailPessoa = $1',
       [email]
     );
 
     if (result.rows.length > 0) {
       return res.json({
         status: 'existe',
-        nome: result.rows[0].nome_pessoa
+        nome: result.rows[0].nomepessoa
       });
     }
 
@@ -316,14 +323,18 @@ exports.atualizarSenha = async (req, res) => {
     return res.status(400).json({ error: 'Senha atual e nova senha são obrigatórias.' });
   }
 
-  if (nova_senha.length > 20) {
-    return res.status(400).json({ error: 'Nova senha deve ter no máximo 20 caracteres.' });
+  if (nova_senha.length < 6) {
+    return res.status(400).json({ error: 'Nova senha deve ter no mínimo 6 caracteres.' });
+  }
+
+  if (nova_senha.length > 255) {
+    return res.status(400).json({ error: 'Nova senha deve ter no máximo 255 caracteres.' });
   }
 
   try {
     // Verificar senha atual
     const checkPassword = await db.query(
-      'SELECT senha_pessoa FROM pessoa WHERE cpf = $1',
+      'SELECT senhaPessoa FROM Pessoa WHERE cpfPessoa = $1',
       [cpf]
     );
 
@@ -331,13 +342,13 @@ exports.atualizarSenha = async (req, res) => {
       return res.status(404).json({ error: 'Usuário não encontrado.' });
     }
 
-    if (checkPassword.rows[0].senha_pessoa !== senha_atual) {
+    if (checkPassword.rows[0].senhapessoa !== senha_atual) {
       return res.status(400).json({ error: 'Senha atual incorreta.' });
     }
 
     // Atualizar senha
     await db.query(
-      'UPDATE pessoa SET senha_pessoa = $1 WHERE cpf = $2',
+      'UPDATE Pessoa SET senhaPessoa = $1 WHERE cpfPessoa = $2',
       [nova_senha, cpf]
     );
 
@@ -350,9 +361,9 @@ exports.atualizarSenha = async (req, res) => {
     res.status(500).json({ error: 'Erro ao atualizar senha.' });
   }
 };
+
 // ======================================
-// ADICIONE ESTE CÓDIGO NO FINAL DO SEU authController.js
-// ANTES DO ÚLTIMO }; OU module.exports
+// RECUPERAÇÃO DE SENHA
 // ======================================
 
 // Armazenamento temporário de códigos (em produção, use Redis ou banco)
@@ -362,8 +373,6 @@ const codigosRecuperacao = new Map();
 function gerarCodigo() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
-
-// Substitua a função exports.solicitarRecuperacao por esta versão:
 
 // ======================================
 // SOLICITAR RECUPERAÇÃO DE SENHA - COM EMAIL REAL
@@ -383,7 +392,7 @@ exports.solicitarRecuperacao = async (req, res) => {
   try {
     // Verificar se o email existe no banco
     const result = await db.query(
-      'SELECT cpf, nome_pessoa, email_pessoa FROM pessoa WHERE email_pessoa = $1',
+      'SELECT cpfPessoa, nomePessoa, emailPessoa FROM Pessoa WHERE emailPessoa = $1',
       [email]
     );
 
@@ -410,14 +419,12 @@ exports.solicitarRecuperacao = async (req, res) => {
     console.log('✅ Código gerado:', codigo);
     console.log('⏰ Válido por 10 minutos');
 
-    // ═══════════════════════════════════════
-    // ENVIAR EMAIL REAL
-    // ═══════════════════════════════════════
+    // Enviar email real
     console.log('📨 Enviando email para:', email);
     
     const emailResult = await enviarEmailRecuperacao(
-      user.email_pessoa,
-      user.nome_pessoa,
+      user.emailpessoa,
+      user.nomepessoa,
       codigo
     );
 
@@ -439,14 +446,14 @@ exports.solicitarRecuperacao = async (req, res) => {
     } else {
       console.error('❌ Falha ao enviar email:', emailResult.error);
       
-      // Mesmo que o email falhe, ainda deixar o código disponível para teste
+      // Modo fallback - mostrar código no console
       console.log('⚠️ MODO FALLBACK - Código disponível no console');
-      console.log('\n═══════════════════════════════════════');
+      console.log('\n╔═══════════════════════════════════════╗');
       console.log('📨 CÓDIGO DE RECUPERAÇÃO (FALLBACK)');
-      console.log('═══════════════════════════════════════');
-      console.log('Para:', user.nome_pessoa, `<${email}>`);
+      console.log('╠═══════════════════════════════════════╣');
+      console.log('Para:', user.nomepessoa, `<${email}>`);
       console.log('Código:', codigo);
-      console.log('═══════════════════════════════════════\n');
+      console.log('╚═══════════════════════════════════════╝\n');
       
       res.json({
         success: true,
@@ -549,7 +556,7 @@ exports.verificarCodigo = async (req, res) => {
 exports.redefinirSenha = async (req, res) => {
   const { email, code, nova_senha } = req.body;
 
-  console.log('\n🔑 [REDEFINIR] Alterando senha para:', email);
+  console.log('\n🔒 [REDEFINIR] Alterando senha para:', email);
 
   if (!email || !code || !nova_senha) {
     return res.status(400).json({ 
@@ -559,10 +566,10 @@ exports.redefinirSenha = async (req, res) => {
   }
 
   // Validar senha
-  if (nova_senha.length < 6 || nova_senha.length > 20) {
+  if (nova_senha.length < 6 || nova_senha.length > 255) {
     return res.status(400).json({ 
       success: false,
-      error: 'A senha deve ter entre 6 e 20 caracteres' 
+      error: 'A senha deve ter entre 6 e 255 caracteres' 
     });
   }
 
@@ -580,7 +587,7 @@ exports.redefinirSenha = async (req, res) => {
 
     // Verificar se o usuário existe
     const checkUser = await db.query(
-      'SELECT cpf, nome_pessoa FROM pessoa WHERE email_pessoa = $1',
+      'SELECT cpfPessoa, nomePessoa FROM Pessoa WHERE emailPessoa = $1',
       [email]
     );
 
@@ -594,16 +601,16 @@ exports.redefinirSenha = async (req, res) => {
 
     const user = checkUser.rows[0];
 
-    // Atualizar senha no banco
+    // Atualizar senha no banco (texto plano - ATENÇÃO: em produção use bcrypt!)
     await db.query(
-      'UPDATE pessoa SET senha_pessoa = $1 WHERE email_pessoa = $2',
+      'UPDATE Pessoa SET senhaPessoa = $1 WHERE emailPessoa = $2',
       [nova_senha, email]
     );
 
     // Remover código usado
     codigosRecuperacao.delete(email);
 
-    console.log('✅ Senha redefinida com sucesso para:', user.nome_pessoa);
+    console.log('✅ Senha redefinida com sucesso para:', user.nomepessoa);
 
     res.json({
       success: true,
