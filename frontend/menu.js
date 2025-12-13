@@ -136,7 +136,7 @@ function controlarMenus(isGerente, isLogado) {
 }
 
 // ========================================
-// BUSCAR E EXIBIR PRODUTOS
+// BUSCAR E EXIBIR PRODUTOS COM IMAGENS
 // ========================================
 
 async function carregarProdutos() {
@@ -221,13 +221,18 @@ function criarCardProduto(produto) {
         currency: 'BRL'
     });
     
+    // CORRIGIDO: Usar imagem real se disponível, senão usar ícone
+    const imagemHtml = produto.imagem_path 
+        ? `<img src="${produto.imagem_path}" alt="${produto.nomeproduto}" style="width: 150px; height: 150px; object-fit: cover; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.2);">`
+        : `<div class="produto-icon">${obterIconeProduto(produto.nomeproduto)}</div>`;
+    
     return `
         <div class="produto-card ${!emEstoque ? 'esgotado' : ''}" data-produto-id="${produto.idproduto}">
             <div class="produto-badge ${emEstoque ? 'disponivel' : 'indisponivel'}">
                 ${emEstoque ? '✅ Disponível' : '❌ Esgotado'}
             </div>
             <div class="produto-imagem">
-                <div class="produto-icon">${obterIconeProduto(produto.nomeproduto)}</div>
+                ${imagemHtml}
             </div>
             <div class="produto-info">
                 <h3 class="produto-nome">${produto.nomeproduto}</h3>

@@ -4,7 +4,7 @@ const { Pool } = require('pg');
 const dbConfig = {
   host: 'localhost',
   port: 5432, // Porta padrão do PostgreSQL
-  user: 'postgres', // Usuário padrão do PostgreSQL (ajuste conforme necessário)
+  user: 'milly', // Usuário padrão do PostgreSQL (ajuste conforme necessário)
   password: 'Lageado001.',
   database: 'atc',
   // Configurações específicas do PostgreSQL

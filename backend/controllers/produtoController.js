@@ -7,7 +7,7 @@ exports.abrirCrudProduto = (req, res) => {
   res.sendFile(path.join(__dirname, "../../frontend/produto/produto.html"));
 };
 
-// LISTAR PRODUTOS
+// LISTAR PRODUTOS COM IMAGEM
 exports.listarProdutos = async (req, res) => {
   try {
     let result;
@@ -24,6 +24,29 @@ exports.listarProdutos = async (req, res) => {
         ORDER BY idproduto
       `);
     }
+    
+    // Adicionar caminho da imagem para cada produto
+    const dirImages = path.join(__dirname, '../uploads/images');
+    
+    result.rows = result.rows.map(produto => {
+      let imagemPath = null;
+      
+      if (fs.existsSync(dirImages)) {
+        const arquivos = fs.readdirSync(dirImages);
+        const imagemEncontrada = arquivos.find(arquivo => 
+          arquivo.startsWith(`${produto.idproduto}.`)
+        );
+        
+        if (imagemEncontrada) {
+          imagemPath = `/uploads/images/${imagemEncontrada}`;
+        }
+      }
+      
+      return {
+        ...produto,
+        imagem_path: imagemPath
+      };
+    });
     
     res.json(result.rows);
   } catch (error) {
@@ -92,6 +115,9 @@ exports.criarProduto = async (req, res) => {
       // Renomear e mover o arquivo
       fs.renameSync(caminhoAntigo, caminhoNovo);
       console.log(`   ✅ Imagem salva: ${novoNomeArquivo}`);
+      
+      // Adicionar caminho da imagem ao objeto retornado
+      produtoInserido.imagem_path = `/uploads/images/${novoNomeArquivo}`;
     }
 
     console.log('✅ Produto criado com sucesso!');
@@ -213,6 +239,9 @@ exports.atualizarProduto = async (req, res) => {
       // Renomear e mover o arquivo
       fs.renameSync(caminhoAntigo, caminhoNovo);
       console.log(`   ✅ Nova imagem salva: ${novoNomeArquivo}`);
+      
+      // Adicionar caminho da imagem ao objeto retornado
+      updateResult.rows[0].imagem_path = `/uploads/images/${novoNomeArquivo}`;
     }
 
     console.log('✅ Produto atualizado com sucesso!');

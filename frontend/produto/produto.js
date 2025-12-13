@@ -126,7 +126,7 @@ function preencherFormulario(produto) {
     if (produto.imagem_path) {
         imagemPreview.innerHTML = `<img src="${produto.imagem_path}" alt="Imagem do produto">`;
     } else {
-        imagemPreview.innerHTML = '';
+        imagemPreview.innerHTML = '<p style="color: #999;">Sem imagem cadastrada</p>';
     }
 }  
 
@@ -268,18 +268,26 @@ async function carregarProdutos() {
     }
 }
 
+// CORRIGIDO: Função para renderizar tabela com imagens funcionando
 function renderizarTabelaProdutos(produtos) {
     produtosTableBody.innerHTML = '';
 
     produtos.forEach(produto => {
         const row = document.createElement('tr');
         
-        // Verificar se existe imagem para este produto
-        const imagemHtml = `<img src="/uploads/images/${produto.idproduto}.png" 
-                                 alt="Imagem do produto" 
-                                 class="table-image" 
-                                 onerror="this.onerror=null; this.src='/uploads/images/${produto.idproduto}.jpg'; this.onerror=function(){this.style.display='none'; this.parentElement.innerHTML='Sem imagem';}"
-                                 style="width: 50px; height: 50px; object-fit: cover;">`;
+        // Criar elemento de imagem com fallback
+        let imagemHtml;
+        if (produto.imagem_path) {
+            imagemHtml = `
+                <img src="${produto.imagem_path}" 
+                     alt="${produto.nomeproduto}" 
+                     class="table-image" 
+                     onerror="this.onerror=null; this.style.display='none'; this.parentElement.innerHTML='❌ Sem imagem';"
+                     style="width: 60px; height: 60px; object-fit: cover; border-radius: 10px; cursor: pointer;">
+            `;
+        } else {
+            imagemHtml = '<span style="color: #999;">📷 Sem imagem</span>';
+        }
             
         row.innerHTML = `
             <td>
